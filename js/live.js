@@ -160,10 +160,31 @@
   let candleSeries = null;
   let areaSeries = null;
   let drawRaf = 0;
+  let drawTimer = 0;
   let drawGen = 0;
   let lastDrawSig = "";
+  /** @type {HTMLElement | null} */
+  let drawPane = null;
+
+  const DRAW_MS = 1600;
 
   const $ = (id) => document.getElementById(id);
+
+  function plotPaneEl() {
+    const host = $("chart-host");
+    if (!host) return null;
+    const cells = host.querySelectorAll(".tv-lightweight-charts table tr:first-child > td");
+    // With a left price scale: [scale | main pane]
+    if (cells.length >= 2) return /** @type {HTMLElement} */ (cells[1]);
+    return /** @type {HTMLElement | null} */ (cells[0] || null);
+  }
+
+  function clearPaneClip() {
+    if (!drawPane) return;
+    drawPane.style.transition = "";
+    drawPane.style.clipPath = "";
+    drawPane = null;
+  }
 
   function stopDrawAnim() {
     drawGen += 1;
@@ -171,9 +192,17 @@
       cancelAnimationFrame(drawRaf);
       drawRaf = 0;
     }
+    if (drawTimer) {
+      window.clearTimeout(drawTimer);
+      drawTimer = 0;
+    }
+    clearPaneClip();
   }
 
-  /** Reveal the area series left → right across a fixed time window. */
+  /**
+   * Smooth left→right draw (~1.6s), same feel as thebestchart.com:
+   * paint full series, wipe-reveal the plot pane with clip-path.
+   */
   function drawLineLeftToRight(points) {
     if (!areaSeries || !chart || !points.length) return;
     stopDrawAnim();
@@ -182,35 +211,53 @@
     const from = points[0].time;
     const to = points[n - 1].time;
 
-    if (n === 1) {
-      areaSeries.setData(points);
-      try {
-        chart.timeScale().setVisibleRange({ from, to });
-      } catch (_) {
-        chart.timeScale().fitContent();
-      }
-      return;
-    }
-
-    const duration = Math.min(2000, Math.max(1000, n * 7));
-    const t0 = performance.now();
-    areaSeries.setData([points[0]]);
+    areaSeries.applyOptions({ lastValueVisible: false, priceLineVisible: false });
+    areaSeries.setData(points);
     try {
       chart.timeScale().setVisibleRange({ from, to });
     } catch (_) {
       chart.timeScale().fitContent();
     }
 
+    if (n === 1) {
+      areaSeries.applyOptions({ lastValueVisible: true, priceLineVisible: true });
+      return;
+    }
+
+    const pane = plotPaneEl();
+    if (pane) {
+      drawPane = pane;
+      pane.style.transition = "none";
+      pane.style.clipPath = "inset(0 100% 0 0)";
+      void pane.offsetWidth;
+      drawRaf = requestAnimationFrame(() => {
+        if (gen !== drawGen) return;
+        drawRaf = 0;
+        pane.style.transition = `clip-path ${DRAW_MS}ms cubic-bezier(0.22, 0.82, 0.28, 1)`;
+        pane.style.clipPath = "inset(0 0% 0 0)";
+      });
+      drawTimer = window.setTimeout(() => {
+        if (gen !== drawGen) return;
+        drawTimer = 0;
+        clearPaneClip();
+        areaSeries.applyOptions({ lastValueVisible: true, priceLineVisible: true });
+      }, DRAW_MS + 40);
+      return;
+    }
+
+    // Fallback: dense linear reveal if pane DOM missing
+    const t0 = performance.now();
+    areaSeries.setData([points[0]]);
     function frame(now) {
       if (gen !== drawGen) return;
-      const u = Math.min(1, (now - t0) / duration);
-      const eased = 1 - Math.pow(1 - u, 2.6);
-      const count = Math.max(1, Math.ceil(eased * n));
+      const u = Math.min(1, (now - t0) / DRAW_MS);
+      const eased = u * u * (3 - 2 * u); // smoothstep
+      const count = Math.max(1, Math.round(eased * (n - 1)) + 1);
       areaSeries.setData(points.slice(0, count));
-      if (u < 1) {
-        drawRaf = requestAnimationFrame(frame);
-      } else {
+      if (u < 1) drawRaf = requestAnimationFrame(frame);
+      else {
         areaSeries.setData(points);
+        areaSeries.applyOptions({ lastValueVisible: true, priceLineVisible: true });
         drawRaf = 0;
       }
     }
