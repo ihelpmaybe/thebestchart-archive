@@ -601,15 +601,18 @@
     return best < Infinity ? best : NaN;
   }
 
-  /**
-   * HARD RULE: left edge = lowest daily CLOSE (the bottom).
-   * Wick ATLs make the first close sit high → chart reads top→down. Never again.
-   */
-  function findBottomIndex(series) {
+  function barFloor(p) {
+    const l = Number(p?.l);
+    if (l > 0) return l;
+    const c = Number(p?.c);
+    return c > 0 ? c : NaN;
+  }
+
+  function findMinIndex(series, valueFn) {
     let bestI = 0;
     let best = Infinity;
     for (let i = 0; i < series.length; i++) {
-      const v = Number(series[i].c);
+      const v = valueFn(series[i]);
       if (!(v > 0)) continue;
       if (v < best) {
         best = v;
@@ -619,7 +622,37 @@
     return bestI;
   }
 
-  /** Lowest close → now. First bar is the floor; line only climbs from there. */
+  /**
+   * HARD RULE: left edge is the bottom at 0%.
+   * Prefer lowest daily CLOSE. If that close is today (PLS/ProveX/INC case),
+   * fall back to the wick-ATL day so we still have a climb path — never blank,
+   * never start mid/high (bar 0 is forced to 0% in updateChart).
+   */
+  function findBottomIndex(series) {
+    if (!series?.length) return 0;
+    const closeI = findMinIndex(series, (p) => Number(p.c));
+    const last = Number(series[series.length - 1]?.c);
+    const closeFloor = Number(series[closeI]?.c);
+    const atCloseFloor =
+      closeI >= series.length - 1 ||
+      (last > 0 && closeFloor > 0 && last <= closeFloor * 1.01);
+    if (!atCloseFloor) return closeI;
+    return findMinIndex(series, barFloor);
+  }
+
+  function resolveBottomPrice(series, bottomIndex) {
+    if (!series?.length) return NaN;
+    const last = Number(series[series.length - 1]?.c);
+    const closeFloor = minClose(series);
+    const atCloseFloor = last > 0 && closeFloor > 0 && last <= closeFloor * 1.01;
+    if (atCloseFloor) {
+      const wick = barFloor(series[bottomIndex]);
+      return wick > 0 ? wick : closeFloor;
+    }
+    return closeFloor;
+  }
+
+  /** Bottom day → now. First painted bar is 0%. */
   function chartBars(payload) {
     const days = payload.days || [];
     if (!days.length) return [];
@@ -674,9 +707,10 @@
     if (logo) logo.src = asset.logo;
   }
 
-  /** $ bottom = lowest daily CLOSE — same floor as the left edge of the chart. */
+  /** $ bottom matches the left-edge floor (close, or wick when sitting on close ATL). */
   function resolveBottom(_asset, series) {
-    return minClose(series);
+    if (!series?.length) return NaN;
+    return resolveBottomPrice(series, findBottomIndex(series));
   }
 
   function addSeriesCompat(kind, opts) {
