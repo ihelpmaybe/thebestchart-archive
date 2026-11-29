@@ -6,13 +6,23 @@
   "use strict";
 
   const TARGET_MULTIPLE = 10000;
-  const OHLCV_DAY_LIMIT = 120;
-  const OHLCV_HOUR_LIMIT = 72;
+  const OHLCV_DAY_LIMIT = 180;
+  const OHLCV_HOUR_LIMIT = 168; // 7d hourly
   const REFRESH_MS = 45_000;
   const CANDLE_TTL_MS = 5 * 60_000;
   const SITE = "ihelpmaybe.github.io";
   /** @type {"usd"|"bottom"} */
   let chartMode = "bottom";
+  /** @type {"24h"|"7d"|"30d"|"90d"|"max"} */
+  let chartTf = "7d";
+
+  const TIMEFRAMES = {
+    "24h": { source: "hour", count: 24, label: "24H" },
+    "7d": { source: "hour", count: 168, label: "7D" },
+    "30d": { source: "day", count: 30, label: "30D" },
+    "90d": { source: "day", count: 90, label: "90D" },
+    max: { source: "day", count: 9999, label: "MAX" },
+  };
 
   const ASSETS = {
     HEX: {
@@ -272,6 +282,14 @@
     return src === "paprika" || src === "gecko";
   }
 
+  function isDenseDays(series) {
+    return (series?.length || 0) >= 14;
+  }
+
+  function isDenseHours(series) {
+    return (series?.length || 0) >= 24;
+  }
+
   const LS_PREFIX = "tbc-candles-v1:";
 
   function loadStoredCandles(assetKey) {
@@ -373,50 +391,56 @@
   }
 
   /**
-   * Candles: for deep history Gecko first (Paprika free is ~24h / often 402).
-   * Paprika only tried for short hourly fills when Gecko hour fails.
+   * Always pull day + hour so timeframes (24H/7D/…) can slice without another wait.
+   * Gecko first; Paprika only if gecko misses.
    */
-  async function loadCandlesForMode(asset, priceUsd, wantHours) {
+  async function loadCandlesForMode(asset, priceUsd) {
     let source = "";
-    let days = [];
-    let hours = [];
+    let days = await loadGeckoOhlcv(asset, "day", OHLCV_DAY_LIMIT, priceUsd);
+    let hours = await loadGeckoOhlcv(asset, "hour", OHLCV_HOUR_LIMIT, priceUsd);
+    if (days.length || hours.length) source = "gecko";
 
-    // Day series = the from-bottom chart. Needs months, not a 5-point Dex stub.
-    days = await loadGeckoOhlcv(asset, "day", OHLCV_DAY_LIMIT, priceUsd);
-    if (days.length) source = "gecko";
-
-    if (wantHours) {
-      hours = await loadGeckoOhlcv(asset, "hour", OHLCV_HOUR_LIMIT, priceUsd);
-      if (hours.length) source = "gecko";
-      if (!hours.length) {
-        try {
-          hours = await loadPaprikaOhlcv(asset, "1h", "-24h");
-          if (hours.length && seriesMatchesQuote(hours, priceUsd)) {
-            if (!source) source = "paprika";
-          } else {
-            hours = [];
-          }
-        } catch (_) {
-          hours = [];
-        }
+    if (!hours.length) {
+      try {
+        hours = await loadPaprikaOhlcv(asset, "1h", "-24h");
+        if (!(hours.length && seriesMatchesQuote(hours, priceUsd))) hours = [];
+        else if (!source) source = "paprika";
+      } catch (_) {
+        hours = [];
       }
     }
-
-    // Last-ditch: paprika daily only if gecko day failed (shallow, but better than Dex spark)
     if (!days.length) {
       try {
         days = await loadPaprikaOhlcv(asset, "24h", "-24h");
-        if (days.length && seriesMatchesQuote(days, priceUsd)) {
-          if (!source) source = "paprika";
-        } else {
-          days = [];
-        }
+        if (!(days.length && seriesMatchesQuote(days, priceUsd))) days = [];
+        else if (!source) source = "paprika";
       } catch (_) {
         days = [];
       }
     }
 
     return { days, hours, source };
+  }
+
+  function sliceSeries(series, count) {
+    if (!series?.length) return [];
+    if (count >= series.length) return series.slice();
+    return series.slice(series.length - count);
+  }
+
+  function barsForTimeframe(payload) {
+    const tf = TIMEFRAMES[chartTf] || TIMEFRAMES["7d"];
+    if (tf.source === "hour" && isDenseHours(payload.hours)) {
+      return { bars: sliceSeries(payload.hours, tf.count), res: "hour", tf };
+    }
+    if (isDenseDays(payload.days)) {
+      const count = tf.source === "hour" ? Math.max(2, Math.ceil(tf.count / 24)) : tf.count;
+      return { bars: sliceSeries(payload.days, count), res: "day", tf };
+    }
+    if (isDenseHours(payload.hours)) {
+      return { bars: sliceSeries(payload.hours, tf.count), res: "hour", tf };
+    }
+    return { bars: [], res: "day", tf };
   }
 
   function clearUi(asset) {
@@ -594,17 +618,22 @@
   function syncModeButtons() {
     $("mode-usd")?.setAttribute("aria-pressed", chartMode === "usd" ? "true" : "false");
     $("mode-bottom")?.setAttribute("aria-pressed", chartMode === "bottom" ? "true" : "false");
+    document.querySelectorAll(".tf-tabs .btn.tf").forEach((btn) => {
+      btn.setAttribute(
+        "aria-pressed",
+        btn.getAttribute("data-tf") === chartTf ? "true" : "false"
+      );
+    });
   }
 
   function updateChart(payload, up) {
     ensureChart();
     if (!candleSeries || !areaSeries) return;
 
-    const { hours, days, bottom, quote, asset } = payload;
-    const hourSeries = hours?.length ? hours : days || [];
-    const daySeries = days?.length ? days : hours || [];
+    const { bottom, quote, asset } = payload;
+    const { bars, res, tf } = barsForTimeframe(payload);
 
-    if (!hourSeries.length && !daySeries.length) {
+    if (!bars.length) {
       candleSeries.setData([]);
       areaSeries.setData([]);
       setText("chart-title", `${asset.label} · WAITING ON CANDLES`);
@@ -615,7 +644,7 @@
       candleSeries.applyOptions({ visible: true });
       areaSeries.applyOptions({ visible: false });
       candleSeries.setData(
-        hourSeries.map((p) => ({
+        bars.map((p) => ({
           time: p.t,
           open: p.o ?? p.c,
           high: p.h ?? p.c,
@@ -623,25 +652,20 @@
           close: p.c,
         }))
       );
-      // USD mode: page follows last candle direction (same green/red as wicks)
-      const lastBar = hourSeries[hourSeries.length - 1];
-      const lineUp = lastBar
-        ? (lastBar.c ?? 0) >= (lastBar.o ?? lastBar.c ?? 0)
-        : up;
+      const lastBar = bars[bars.length - 1];
+      const firstBar = bars[0];
+      const lineUp = lastBar && firstBar ? lastBar.c >= firstBar.c : up;
       setPageTone(lineUp);
       setText(
         "chart-kicker",
-        payload.candleSource === "paprika"
-          ? "LIVE USD · HOURLY · DEXPAPRIKA"
-          : payload.candleSource === "gecko"
-            ? "LIVE USD · HOURLY · GECKO BACKUP"
-            : "LIVE USD · DEXSCREENER PATH"
+        `LIVE USD · ${tf.label} · ${res === "hour" ? "HOURLY" : "DAILY"} · ` +
+          (payload.candleSource === "paprika" ? "DEXPAPRIKA" : payload.candleSource === "gecko" ? "GECKO" : "DEX")
       );
-      setText("chart-title", `${asset.label} · USD PRICE`);
+      setText("chart-title", `${asset.label} · USD · ${tf.label}`);
     } else {
       candleSeries.applyOptions({ visible: false });
       areaSeries.applyOptions({ visible: true });
-      const last = daySeries[daySeries.length - 1];
+      const last = bars[bars.length - 1];
       const lineUp = last && bottom > 0 ? last.c >= bottom : up;
       const c = chartColors(lineUp);
       setPageTone(lineUp);
@@ -653,7 +677,7 @@
         priceLineColor: c.lineColor,
       });
       areaSeries.setData(
-        daySeries.map((p) => ({
+        bars.map((p) => ({
           time: p.t,
           value: ((p.c / bottom) - 1) * 100,
         }))
@@ -661,30 +685,24 @@
       setText(
         "chart-kicker",
         (asset.measuredBottom ? "FROM MEASURED BOTTOM" : "FROM WINDOW LOW") +
+          ` · ${tf.label}` +
           (payload.candleSource === "paprika"
             ? " · DEXPAPRIKA"
             : payload.candleSource === "gecko"
               ? " · GECKO"
               : " · DEX")
       );
-      setText("chart-title", `${asset.label} · BOTTOM TO NOW`);
+      setText("chart-title", `${asset.label} · BOTTOM · ${tf.label}`);
     }
 
     chart.timeScale().fitContent();
 
-    const last = hourSeries[hourSeries.length - 1];
+    const last = bars[bars.length - 1];
     const when = last ? new Date(last.t * 1000).toISOString().replace("T", " ").slice(0, 16) + "Z" : "—";
     const proof = $("chart-proof");
     if (proof) {
       proof.innerHTML =
-        `${
-          payload.candleSource === "paprika"
-            ? hourSeries.length + " paprika candles"
-            : payload.candleSource === "gecko"
-              ? hourSeries.length + " gecko candles"
-              : "DexScreener path"
-        } · ` +
-        `last ${fmtPrice(last?.c)} @ ${when} · ` +
+        `${bars.length} ${res} bars · ${tf.label} · last ${fmtPrice(last?.c)} @ ${when} · ` +
         `Dex spot ${fmtPrice(quote.priceUsd)} · ` +
         `<a href="${quote.url || asset.dexUrl}" target="_blank" rel="noopener noreferrer">verify on DexScreener</a>`;
     }
@@ -782,10 +800,10 @@
     if (!asset || !quote) return;
     const prev = cache.get(assetKey);
     const spark = sparkFromDex(quote);
-    const hasRealDays = !!(isRealCandleSource(prev?.candleSource) && prev.days?.length);
-    const hasRealHours = !!(isRealCandleSource(prev?.candleSource) && prev.hours?.length);
+    const hasRealDays = !!(isRealCandleSource(prev?.candleSource) && isDenseDays(prev.days));
+    const hasRealHours = !!(isRealCandleSource(prev?.candleSource) && isDenseHours(prev.hours));
     const days = hasRealDays ? prev.days : spark;
-    const hours = hasRealHours ? prev.hours : spark;
+    const hours = hasRealHours ? prev.hours : [];
     const bottom =
       (Number.isFinite(asset.measuredBottom) && asset.measuredBottom > 0
         ? asset.measuredBottom
@@ -808,22 +826,22 @@
   async function enrichCandles(assetKey, quote) {
     const asset = ASSETS[assetKey];
     if (!asset || !quote) return;
-    const key = assetKey + ":" + (chartMode === "usd" ? "h" : "d");
+    const key = assetKey + ":ohlcv";
     if (candleInflight.has(key)) return;
     const prev = cache.get(assetKey);
-    const wantHours = chartMode === "usd";
     if (
       isRealCandleSource(prev?.candleSource) &&
       prev.candlesAt &&
       Date.now() - prev.candlesAt < CANDLE_TTL_MS &&
-      (wantHours ? (prev.hours?.length || 0) >= 24 : (prev.days?.length || 0) >= 14)
+      isDenseDays(prev.days) &&
+      isDenseHours(prev.hours)
     ) {
       return;
     }
 
     candleInflight.add(key);
     try {
-      const got = await loadCandlesForMode(asset, quote.priceUsd, wantHours);
+      const got = await loadCandlesForMode(asset, quote.priceUsd);
       if (current !== assetKey) return;
       if (!got.days.length && !got.hours.length) return;
 
@@ -831,8 +849,8 @@
       const bottom = resolveBottom(asset, seriesForBottom);
       const payload = {
         quote,
-        days: got.days.length ? got.days : prev?.days || sparkFromDex(quote),
-        hours: got.hours.length ? got.hours : prev?.hours || sparkFromDex(quote),
+        days: got.days.length ? got.days : isDenseDays(prev?.days) ? prev.days : [],
+        hours: got.hours.length ? got.hours : isDenseHours(prev?.hours) ? prev.hours : [],
         bottom,
         at: Date.now(),
         candlesAt: Date.now(),
@@ -1274,23 +1292,29 @@
         if (key) refresh(key);
       });
     });
-    $("mode-usd")?.addEventListener("click", () => {
-      chartMode = "usd";
+    const redraw = () => {
       syncModeButtons();
       const payload = cache.get(current);
       if (payload) {
         apply(current, payload);
         if (payload.quote) enrichCandles(current, payload.quote);
       }
+    };
+    $("mode-usd")?.addEventListener("click", () => {
+      chartMode = "usd";
+      redraw();
     });
     $("mode-bottom")?.addEventListener("click", () => {
       chartMode = "bottom";
-      syncModeButtons();
-      const payload = cache.get(current);
-      if (payload) {
-        apply(current, payload);
-        if (payload.quote) enrichCandles(current, payload.quote);
-      }
+      redraw();
+    });
+    document.querySelectorAll(".tf-tabs .btn.tf").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        const tf = btn.getAttribute("data-tf");
+        if (!tf || !TIMEFRAMES[tf]) return;
+        chartTf = tf;
+        redraw();
+      });
     });
     $("quick-share")?.addEventListener("click", () => openShare("today"));
     $("share-today")?.addEventListener("click", () => {
