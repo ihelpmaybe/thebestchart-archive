@@ -561,24 +561,6 @@
   }
 
   /**
-   * Bottom = lowest daily CLOSE in the full pull (not a flash wick).
-   * Wick lows fake a 0% then spike; closes make a real climb from the left.
-   */
-  function findBottomIndex(series) {
-    let bestI = 0;
-    let best = Infinity;
-    for (let i = 0; i < series.length; i++) {
-      const v = Number(series[i].c);
-      if (!(v > 0)) continue;
-      if (v < best) {
-        best = v;
-        bestI = i;
-      }
-    }
-    return bestI;
-  }
-
-  /**
    * Full daily history left→right. Y% is vs ATL close (see `bottom`).
    * Do NOT slice from the ATL bar — when price is at the low that collapses
    * to 1 point and LWC parks the line mid-pane (PLS case).
