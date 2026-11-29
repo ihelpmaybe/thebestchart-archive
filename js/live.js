@@ -443,11 +443,32 @@
     return { days, source };
   }
 
-  /** Full daily series — ATL on the left, now on the right. */
+  function barFloor(p) {
+    const low = Number(p.l);
+    return Math.min(p.c, Number.isFinite(low) && low > 0 ? low : p.c);
+  }
+
+  /** Index of the local bottom (last print of the series min) — chart left edge. */
+  function findBottomIndex(series) {
+    let bestI = 0;
+    let best = Infinity;
+    for (let i = 0; i < series.length; i++) {
+      const v = barFloor(series[i]);
+      if (!(v > 0)) continue;
+      if (v <= best) {
+        best = v;
+        bestI = i;
+      }
+    }
+    return bestI;
+  }
+
+  /** Daily climb only — left edge = local bottom, right edge = now. */
   function chartBars(payload) {
     const days = payload.days || [];
-    if (days.length) return days;
-    return [];
+    if (!days.length) return [];
+    const i = findBottomIndex(days);
+    return days.slice(Math.max(0, i));
   }
 
   function clearUi(asset) {
@@ -486,7 +507,7 @@
 
   function resolveBottom(_asset, series) {
     if (!series?.length) return NaN;
-    return Math.min(...series.map((p) => Math.min(p.c, p.l || p.c)));
+    return Math.min(...series.map(barFloor));
   }
 
   function addSeriesCompat(kind, opts) {
@@ -722,7 +743,7 @@
     const proof = $("chart-proof");
     if (proof) {
       proof.innerHTML =
-        `${bars.length} daily bars · ATL → now · last ${fmtPrice(last?.c)} @ ${when} · ` +
+        `${bars.length} daily bars · from local bottom → now · last ${fmtPrice(last?.c)} @ ${when} · ` +
         `Dex spot ${fmtPrice(quote.priceUsd)} · ` +
         `<a href="${quote.url || asset.dexUrl}" target="_blank" rel="noopener noreferrer">verify on DexScreener</a>`;
     }
