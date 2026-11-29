@@ -141,6 +141,8 @@
       tagline: "THE PROOF FROM THE LOW",
       cycleKicker: "PRVX PROOF METER",
       theme: "provex",
+      // Pair is PRVX/eUSDC — Gecko base is the stable; PRVX is quote
+      ohlcvSide: "quote",
       logo: "assets/hex-3d-token-v5.webp",
       dexUrl: "https://dexscreener.com/pulsechain/0x7f681a5ad615238357ba148c281e2eaefd2de55a",
     },
@@ -428,7 +430,7 @@
     return (series?.length || 0) >= 14;
   }
 
-  const LS_PREFIX = "tbc-candles-v5:";
+  const LS_PREFIX = "tbc-candles-v6:";
 
   function loadStoredCandles(assetKey) {
     try {
@@ -563,7 +565,7 @@
     return { days, source };
   }
 
-  /** Daily wick low (matches DexScreener ATL), fall back to close. */
+  /** Daily wick low (DexScreener ATL marker), fall back to close. */
   function barFloor(p) {
     const l = Number(p?.l);
     if (l > 0) return l;
@@ -571,9 +573,37 @@
     return c > 0 ? c : NaN;
   }
 
+  function minClose(series) {
+    let best = Infinity;
+    for (let i = 0; i < (series?.length || 0); i++) {
+      const c = Number(series[i].c);
+      if (c > 0 && c < best) best = c;
+    }
+    return best < Infinity ? best : NaN;
+  }
+
+  function minWick(series) {
+    let best = Infinity;
+    for (let i = 0; i < (series?.length || 0); i++) {
+      const v = barFloor(series[i]);
+      if (v > 0 && v < best) best = v;
+    }
+    return best < Infinity ? best : NaN;
+  }
+
+  /** True when spot/last close is sitting on the lowest daily close (ProveX case). */
+  function atCloseFloor(days, spotUsd) {
+    const floor = minClose(days);
+    if (!(floor > 0)) return false;
+    const last = Number(days[days.length - 1]?.c);
+    const spot = Number.isFinite(spotUsd) && spotUsd > 0 ? spotUsd : last;
+    if (!(spot > 0)) return false;
+    return spot <= floor * 1.01;
+  }
+
   /**
-   * Bottom day = lowest daily WICK in the pull (DexScreener ATL date).
-   * Close-only ATL was drifting later (pCOCK: Oct 19 close vs Oct 14 wick).
+   * Bottom day = lowest daily WICK (DexScreener ATL date).
+   * Close-only date drifted later on some pairs (pCOCK Oct 19 vs Oct 14 wick).
    */
   function findBottomIndex(series) {
     let bestI = 0;
@@ -631,10 +661,16 @@
     if (logo) logo.src = asset.logo;
   }
 
-  function resolveBottom(_asset, series) {
+  /**
+   * $ bottom for % / multiple.
+   * If price is on the lowest close, use that close (empty "at the bottom").
+   * Else use wick ATL so the climb matches DexScreener's low marker.
+   */
+  function resolveBottom(_asset, series, spotUsd) {
     if (!series?.length) return NaN;
-    const floors = series.map(barFloor).filter((v) => v > 0);
-    return floors.length ? Math.min(...floors) : NaN;
+    if (atCloseFloor(series, spotUsd)) return minClose(series);
+    const wick = minWick(series);
+    return wick > 0 ? wick : minClose(series);
   }
 
   function addSeriesCompat(kind, opts) {
@@ -852,18 +888,20 @@
     if (typeof areaSeries.setMarkers === "function") areaSeries.setMarkers([]);
     if (typeof candleSeries.setMarkers === "function") candleSeries.setMarkers([]);
 
-    // % above ATL wick — first bar is the floor (0%); later bars use daily close
+    // % above bottom using daily closes (no synthetic 0% on bar 0 — that faked a ProveX moon-spike)
     const pctBars =
       bottom > 0
-        ? bars.map((p, i) => ({
+        ? bars.map((p) => ({
             time: p.t,
-            value: i === 0 ? 0 : ((p.c / bottom) - 1) * 100,
+            value: ((p.c / bottom) - 1) * 100,
           }))
         : [];
     const maxPct = pctBars.length ? Math.max(...pctBars.map((p) => p.value)) : 0;
-    // At the floor (ATL is now) there is no climb — empty pane, not a mid-chart stub
-    // and not a rewind before the low.
-    const hasClimb = bars.length >= 2 && maxPct >= 0.01;
+    // Sitting on the lowest daily close = no climb (ProveX). Wick flash alone is not a climb.
+    const hasClimb =
+      bars.length >= 2 &&
+      maxPct >= 0.01 &&
+      !atCloseFloor(payload.days || bars, quote.priceUsd);
 
     if (!hasClimb) {
       stopReveal();
@@ -1001,7 +1039,7 @@
     const { quote, days } = payload;
     if (!quote || !Number.isFinite(quote.priceUsd) || quote.priceUsd <= 0) return;
     const series = chartBars(payload);
-    const bottom = resolveBottom(asset, series.length ? series : days);
+    const bottom = resolveBottom(asset, days, quote.priceUsd);
     if (!Number.isFinite(bottom) || bottom <= 0) return;
     payload = { ...payload, bottom };
     const price = quote.priceUsd;
@@ -1058,7 +1096,7 @@
     const hasRealDays = !!(isRealCandleSource(prev?.candleSource) && isDenseDays(prev.days));
     const days = hasRealDays ? prev.days : spark;
     const bottom =
-      resolveBottom(asset, days) ||
+      resolveBottom(asset, days, quote.priceUsd) ||
       (spark.length ? Math.min(...spark.map((p) => p.c)) : quote.priceUsd);
     const payload = {
       quote,
@@ -1099,7 +1137,7 @@
           : isDenseDays(prev?.days)
             ? prev.days
             : got.days;
-      const bottom = resolveBottom(asset, days);
+      const bottom = resolveBottom(asset, days, quote.priceUsd);
       const payload = {
         quote,
         days,
