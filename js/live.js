@@ -1121,9 +1121,8 @@
         candleSource: prev?.candleSource || "",
         candlesAt: prev?.candlesAt || 0,
       });
-      // Keep loading chrome — never leave the previous asset's line on the canvas
-      if (current === assetKey) {
-        clearChartSeries();
+      // Only blank while truly empty — never wipe a chart that already painted
+      if (current === assetKey && !isDenseDays(prev?.days)) {
         setText("chart-title", `${asset.label} · LOADING`);
         setText("chart-kicker", "LOADING DAILY HISTORY");
       }
@@ -1163,8 +1162,8 @@
     try {
       const got = await withGeckoLock(() => loadCandlesForMode(asset, quote.priceUsd));
       if (!got.days.length) {
-        if (current === assetKey) {
-          clearChartSeries();
+        // Keep whatever already drew (cache / prior page). Gecko 429 must not kill the chart.
+        if (current === assetKey && !isDenseDays(prev?.days)) {
           setStatus(`Waiting on daily candles for ${asset.label}…`, "loading");
           setText("chart-title", `${asset.label} · WAITING ON CANDLES`);
         }
@@ -1199,12 +1198,13 @@
     const asset = ASSETS[assetKey];
     if (!asset) return;
     const gen = ++loadGen;
+    const switching = current !== assetKey;
 
     current = assetKey;
     markTabs(assetKey);
     writeAssetToUrl(assetKey);
-    // Drop previous asset’s line immediately so HEX can’t paint over PLS/etc.
-    clearChartSeries();
+    // Only wipe when changing assets — periodic refresh must not flash-kill the line
+    if (switching) clearChartSeries();
     let cached = cache.get(assetKey);
     if (!cached) {
       const stored = loadStoredCandles(assetKey);
