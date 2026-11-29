@@ -24,6 +24,10 @@
     max: { source: "day", count: 9999, label: "MAX" },
   };
 
+  /** Charts + from-bottom % start at the Oct 14 2026 daily low (Gecko pool OHLCV). */
+  const BOTTOM_ASOF = Math.floor(Date.parse("2026-10-14T00:00:00Z") / 1000);
+  const BOTTOM_ASOF_LABEL = "OCT 14 2026";
+
   const ASSETS = {
     HEX: {
       symbol: "HEX",
@@ -32,7 +36,7 @@
       token: "0x2b591e99afe9f32eaa6214f7b7629768c40eeb39",
       pool: "0xf1f4ee610b2babb05c635f726ef8b0c568c8dc65",
       chain: "pulsechain",
-      measuredBottom: 0.00068675,
+      measuredBottom: 0.00060005,
       upCopy: "HEX IS UP",
       downCopy: "HEX IS DOWN",
       shareTitleUp: "HEX IS UP",
@@ -51,6 +55,7 @@
       chain: "pulsechain",
       // Gecko treats DAI as pool base on this pair — WPLS is quote
       ohlcvSide: "quote",
+      measuredBottom: 0.0000043194,
       upCopy: "PLS IS PULSING",
       downCopy: "PLS IS COOLING",
       shareTitleUp: "PLS IS PULSING",
@@ -67,6 +72,7 @@
       token: "0x95b303987a60c71504d99aa1b13b4da07b0790ab",
       pool: "0x1b45b9148791d3a104184cd5dfe5ce57193a3ee9",
       chain: "pulsechain",
+      measuredBottom: 0.0000029445,
       upCopy: "PLSX IS UP",
       downCopy: "PLSX IS DOWN",
       shareTitleUp: "PLSX IS UP",
@@ -83,6 +89,7 @@
       token: "0x2fa878ab3f87cc1c9737fc071108f904c0b0c95d",
       pool: "0xf808bb6265e9ca27002c0a04562bf50d4fe37eaa",
       chain: "pulsechain",
+      measuredBottom: 0.19132,
       upCopy: "INC IS UP",
       downCopy: "INC IS DOWN",
       shareTitleUp: "INC IS UP",
@@ -99,10 +106,11 @@
       token: "0x75c84ca7ec3f14e4f53acabf6edd628cd1b22bc1",
       pool: "0x25687d10560849173d3bcce0f67ec930517f35d4",
       chain: "pulsechain",
+      measuredBottom: 0.038311,
       upCopy: "pDAI IS UP",
       downCopy: "pDAI IS DOWN",
-      shareTitleUp: "pDAI 24H",
-      shareTitleDown: "pDAI 24H",
+      shareTitleUp: "pDAI IS UP",
+      shareTitleDown: "pDAI IS DOWN",
       tagline: "FROM THE BOTTOM",
       theme: "meme",
       logo: "assets/hex-3d-token-v5.webp",
@@ -115,10 +123,11 @@
       token: "0xc10a4ed9b4042222d69ff0b374eddd47ed90fc1f",
       pool: "0xe8b0d62468802924662a21c8c666a2fec97affe6",
       chain: "pulsechain",
-      upCopy: "pCOCK 24H",
-      downCopy: "pCOCK 24H",
-      shareTitleUp: "pCOCK 24H",
-      shareTitleDown: "pCOCK 24H",
+      measuredBottom: 0.0046308,
+      upCopy: "pCOCK IS UP",
+      downCopy: "pCOCK IS DOWN",
+      shareTitleUp: "pCOCK IS UP",
+      shareTitleDown: "pCOCK IS DOWN",
       tagline: "FROM THE BOTTOM",
       theme: "meme",
       logo: "assets/hex-3d-token-v5.webp",
@@ -290,7 +299,7 @@
     return (series?.length || 0) >= 24;
   }
 
-  const LS_PREFIX = "tbc-candles-v1:";
+  const LS_PREFIX = "tbc-candles-v2:";
 
   function loadStoredCandles(assetKey) {
     try {
@@ -428,17 +437,23 @@
     return series.slice(series.length - count);
   }
 
+  function fromBottomStart(series) {
+    return (series || []).filter((p) => p.t >= BOTTOM_ASOF);
+  }
+
   function barsForTimeframe(payload) {
     const tf = TIMEFRAMES[chartTf] || TIMEFRAMES["7d"];
-    if (tf.source === "hour" && isDenseHours(payload.hours)) {
-      return { bars: sliceSeries(payload.hours, tf.count), res: "hour", tf };
+    const hours = fromBottomStart(payload.hours);
+    const days = fromBottomStart(payload.days);
+    if (tf.source === "hour" && isDenseHours(hours)) {
+      return { bars: sliceSeries(hours, tf.count), res: "hour", tf };
     }
-    if (isDenseDays(payload.days)) {
+    if (isDenseDays(days)) {
       const count = tf.source === "hour" ? Math.max(2, Math.ceil(tf.count / 24)) : tf.count;
-      return { bars: sliceSeries(payload.days, count), res: "day", tf };
+      return { bars: sliceSeries(days, count), res: "day", tf };
     }
-    if (isDenseHours(payload.hours)) {
-      return { bars: sliceSeries(payload.hours, tf.count), res: "hour", tf };
+    if (isDenseHours(hours)) {
+      return { bars: sliceSeries(hours, tf.count), res: "hour", tf };
     }
     return { bars: [], res: "day", tf };
   }
@@ -450,7 +465,7 @@
     setText("performance-direction", asset.label);
     setText("bottom-performance", "—");
     setText("bottom-multiple", "—");
-    setText("performance-context", `SINCE THE MEASURED ${asset.label} BOTTOM`);
+    setText("performance-context", `SINCE THE ${BOTTOM_ASOF_LABEL} ${asset.label} LOW`);
     setText("cycle-title", `${asset.label} CYCLE PROGRESS`);
     setText("pulse-label", `24H ${asset.label} PULSE`);
     setText("pulse-change", "—");
@@ -684,8 +699,7 @@
       );
       setText(
         "chart-kicker",
-        (asset.measuredBottom ? "FROM MEASURED BOTTOM" : "FROM WINDOW LOW") +
-          ` · ${tf.label}` +
+        `FROM ${BOTTOM_ASOF_LABEL} LOW · ${tf.label}` +
           (payload.candleSource === "paprika"
             ? " · DEXPAPRIKA"
             : payload.candleSource === "gecko"
@@ -750,9 +764,7 @@
     setText("bottom-multiple", fmtMult(multiple));
     setText(
       "performance-context",
-      asset.measuredBottom
-        ? `SINCE THE MEASURED ${asset.label} BOTTOM`
-        : `SINCE ${asset.label} ${OHLCV_DAY_LIMIT}D WINDOW LOW`
+      `SINCE THE ${BOTTOM_ASOF_LABEL} ${asset.label} LOW`
     );
     setText("cycle-title", `${asset.label} CYCLE PROGRESS`);
     setText("pulse-label", `24H ${asset.label} PULSE`);
