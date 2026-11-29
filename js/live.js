@@ -163,6 +163,7 @@
   let revealTimer = 0;
   let revealActive = false;
   let lastRevealSig = "";
+  let lastPinBars = 0;
   /** @type {HTMLElement | null} */
   let revealPane = null;
 
@@ -201,20 +202,21 @@
   /** First bar flush left, last bar flush right — every paint. */
   function pinSeriesToEdges(barCount) {
     if (!chart || !(barCount > 0)) return;
+    lastPinBars = barCount;
     const ts = chart.timeScale();
+    const w = Math.max(1, ts.width() || $("chart-host")?.clientWidth || 1);
+    const span = Math.max(1, barCount - 1);
+    // Few bars (PLSX = 5 from ATL) otherwise sit as a short stub mid/right of the pane.
     ts.applyOptions({
       fixLeftEdge: true,
       fixRightEdge: true,
       rightOffset: 0,
-      leftOffset: 0,
+      minBarSpacing: 0.001,
+      barSpacing: w / span,
+      lockVisibleTimeRangeOnResize: true,
     });
     try {
-      // One bar: from===to parks mid-pane — give it a tiny logical span anchored left.
-      if (barCount === 1) {
-        ts.setVisibleLogicalRange({ from: -0.02, to: 0.98 });
-      } else {
-        ts.setVisibleLogicalRange({ from: 0, to: barCount - 1 });
-      }
+      ts.setVisibleLogicalRange({ from: 0, to: span });
     } catch (_) {
       try {
         ts.fitContent();
@@ -720,6 +722,7 @@
     const ro = new ResizeObserver(() => {
       if (!chart || !host) return;
       chart.applyOptions({ width: host.clientWidth, height: host.clientHeight });
+      if (lastPinBars > 0) pinSeriesToEdges(lastPinBars);
     });
     ro.observe(host);
     chart.applyOptions({ width: host.clientWidth, height: Math.max(260, host.clientHeight) });
@@ -901,6 +904,7 @@
     // Paint the full final chart first (scale + %), then wipe-reveal the line only
     areaSeries.setData(pctBars);
     pinSeriesToEdges(pctBars.length);
+    requestAnimationFrame(() => pinSeriesToEdges(pctBars.length));
 
     if (sig !== lastRevealSig) {
       lastRevealSig = sig;
