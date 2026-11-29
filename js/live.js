@@ -590,10 +590,10 @@
     if (theme === "pls") {
       return {
         lineColor: "#2ec8ff",
-        topColor: "rgba(46, 200, 255, 0.42)",
+        topColor: "rgba(46, 200, 255, 0.45)",
         bottomColor: "rgba(46, 200, 255, 0.02)",
         marker: "#9ef0ff",
-        meta: "#1a3fd0",
+        meta: "#3a0a7a",
       };
     }
     if (theme === "ehex") {
@@ -936,13 +936,13 @@
   function themeColors(theme) {
     if (theme === "pls") {
       return {
-        g0: "#12063a",
-        g1: "#1a3fd0",
+        g0: "#14022e",
+        g1: "#6b1aff",
         g2: "#2ec8ff",
         accent: "#9ef0ff",
         up: "#2ec8ff",
         down: "#2ec8ff",
-        glass: "rgba(8, 18, 64, 0.48)",
+        glass: "rgba(30, 10, 80, 0.5)",
       };
     }
     if (theme === "ehex") {

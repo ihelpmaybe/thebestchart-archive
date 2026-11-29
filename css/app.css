@@ -85,13 +85,14 @@ body[data-theme="ehex"] {
 }
 html[data-theme="pls"],
 body[data-theme="pls"] {
+  /* Original Pulse face: purple shell + cyan climb line */
   --brand: #2ec8ff;
-  --brand-soft: rgba(46, 200, 255, 0.4);
+  --brand-soft: rgba(46, 200, 255, 0.45);
   background:
-    radial-gradient(1100px 760px at -10% 8%, rgba(46, 200, 255, 0.55), transparent 62%),
-    radial-gradient(900px 640px at 92% 0%, rgba(26, 63, 208, 0.85), transparent 68%),
-    radial-gradient(720px 520px at 50% 100%, rgba(90, 40, 200, 0.45), transparent 70%),
-    linear-gradient(132deg, #1a3fd0 0%, #0d1a6a 48%, #12063a 100%) !important;
+    radial-gradient(1100px 760px at -6% 8%, rgba(255, 40, 180, 0.55), transparent 60%),
+    radial-gradient(900px 640px at 95% 0%, rgba(120, 40, 220, 0.7), transparent 66%),
+    radial-gradient(720px 520px at 45% 100%, rgba(30, 10, 80, 0.55), transparent 70%),
+    linear-gradient(132deg, #6b1aff 0%, #3a0a7a 42%, #14022e 100%) !important;
   background-attachment: fixed !important;
 }
 html[data-theme="meme"],
