@@ -159,8 +159,63 @@
   let chart = null;
   let candleSeries = null;
   let areaSeries = null;
+  let drawRaf = 0;
+  let drawGen = 0;
+  let lastDrawSig = "";
 
   const $ = (id) => document.getElementById(id);
+
+  function stopDrawAnim() {
+    drawGen += 1;
+    if (drawRaf) {
+      cancelAnimationFrame(drawRaf);
+      drawRaf = 0;
+    }
+  }
+
+  /** Reveal the area series left → right across a fixed time window. */
+  function drawLineLeftToRight(points) {
+    if (!areaSeries || !chart || !points.length) return;
+    stopDrawAnim();
+    const gen = drawGen;
+    const n = points.length;
+    const from = points[0].time;
+    const to = points[n - 1].time;
+
+    if (n === 1) {
+      areaSeries.setData(points);
+      try {
+        chart.timeScale().setVisibleRange({ from, to });
+      } catch (_) {
+        chart.timeScale().fitContent();
+      }
+      return;
+    }
+
+    const duration = Math.min(2000, Math.max(1000, n * 7));
+    const t0 = performance.now();
+    areaSeries.setData([points[0]]);
+    try {
+      chart.timeScale().setVisibleRange({ from, to });
+    } catch (_) {
+      chart.timeScale().fitContent();
+    }
+
+    function frame(now) {
+      if (gen !== drawGen) return;
+      const u = Math.min(1, (now - t0) / duration);
+      const eased = 1 - Math.pow(1 - u, 2.6);
+      const count = Math.max(1, Math.ceil(eased * n));
+      areaSeries.setData(points.slice(0, count));
+      if (u < 1) {
+        drawRaf = requestAnimationFrame(frame);
+      } else {
+        areaSeries.setData(points);
+        drawRaf = 0;
+      }
+    }
+    drawRaf = requestAnimationFrame(frame);
+  }
 
   function sleep(ms) {
     return new Promise((r) => setTimeout(r, ms));
@@ -685,6 +740,7 @@
           : "DEX";
 
     if (!bars.length || !(bottom > 0)) {
+      stopDrawAnim();
       candleSeries.setData([]);
       areaSeries.setData([]);
       setText("chart-title", `${asset.label} · WAITING ON CANDLES`);
@@ -703,6 +759,7 @@
       value: ((p.c / bottom) - 1) * 100,
     }));
     const maxPct = Math.max(1, ...pctBars.map((p) => p.value));
+    const sig = `${asset.label}|${bars[0].t}|${bars[bars.length - 1].t}|${bars.length}|${bottom}`;
 
     candleSeries.applyOptions({ visible: false });
     areaSeries.applyOptions({
@@ -724,12 +781,25 @@
         },
       }),
     });
-    areaSeries.setData(pctBars);
+
+    if (sig !== lastDrawSig) {
+      lastDrawSig = sig;
+      drawLineLeftToRight(pctBars);
+    } else {
+      stopDrawAnim();
+      areaSeries.setData(pctBars);
+      try {
+        chart.timeScale().setVisibleRange({
+          from: pctBars[0].time,
+          to: pctBars[pctBars.length - 1].time,
+        });
+      } catch (_) {
+        chart.timeScale().fitContent();
+      }
+    }
 
     setText("chart-kicker", `FROM THE LOW · DAILY % · ${srcTag}`);
     setText("chart-title", `${asset.label} · FROM THE LOW`);
-
-    chart.timeScale().fitContent();
 
     const last = bars[bars.length - 1];
     const when = last ? new Date(last.t * 1000).toISOString().replace("T", " ").slice(0, 16) + "Z" : "—";
