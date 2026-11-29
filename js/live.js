@@ -131,17 +131,18 @@
     },
     ProveX: {
       symbol: "PRVX",
-      label: "ProveX",
+      label: "PRVX",
       subtitle: "PROVEX · FROM THE BOTTOM",
       token: "0xf6f8db0aba00007681f8faf16a0fda1c9b030b11",
       pool: "0x7f681a5ad615238357ba148c281e2eaefd2de55a",
       chain: "pulsechain",
-      upCopy: "PROVEX IS UP",
-      downCopy: "PROVEX IS DOWN",
-      shareTitleUp: "PROVEX IS UP",
-      shareTitleDown: "PROVEX IS DOWN",
-      tagline: "FROM THE BOTTOM",
-      theme: "hex",
+      upCopy: "PRVX IS PROVING IT",
+      downCopy: "PRVX IS PROVING PATIENCE",
+      shareTitleUp: "PRVX IS PROVING IT",
+      shareTitleDown: "PRVX IS PROVING PATIENCE",
+      tagline: "THE PROOF FROM THE LOW",
+      cycleKicker: "PRVX PROOF METER",
+      theme: "provex",
       logo: "assets/hex-3d-token-v5.webp",
       dexUrl: "https://dexscreener.com/pulsechain/0x7f681a5ad615238357ba148c281e2eaefd2de55a",
     },
@@ -605,6 +606,15 @@
         meta: "#4a148c",
       };
     }
+    if (theme === "provex") {
+      return {
+        lineColor: "#ff6ad5",
+        topColor: "rgba(255, 106, 213, 0.45)",
+        bottomColor: "rgba(180, 40, 200, 0.03)",
+        marker: "#ffb3ec",
+        meta: "#5a0a6a",
+      };
+    }
     if (theme === "meme") {
       return {
         lineColor: "#2fe0c0",
@@ -762,6 +772,7 @@
     setText("bottom-performance", fmtPct(perfPct));
     setText("bottom-multiple", fmtMult(multiple));
     setText("performance-context", `SINCE THE ${asset.label} ALL-TIME LOW`);
+    setText("cycle-kicker", asset.cycleKicker || "THE 10,000X CLIMB");
     setText("cycle-title", `${asset.label} CYCLE PROGRESS`);
     setText("pulse-label", `24H ${asset.label} PULSE`);
     setText("pulse-change", fmtPct(quote.change24h));
@@ -954,6 +965,17 @@
         up: "#c77dff",
         down: "#c77dff",
         glass: "rgba(40, 10, 80, 0.5)",
+      };
+    }
+    if (theme === "provex") {
+      return {
+        g0: "#1a0228",
+        g1: "#7a1a9a",
+        g2: "#ff6ad5",
+        accent: "#ffb3ec",
+        up: "#ff6ad5",
+        down: "#ff6ad5",
+        glass: "rgba(50, 10, 70, 0.5)",
       };
     }
     if (theme === "meme") {
