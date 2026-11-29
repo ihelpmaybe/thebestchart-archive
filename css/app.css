@@ -262,6 +262,26 @@ a {
   letter-spacing: -0.05em;
   text-shadow: 0 0 18px rgba(255, 255, 255, 0.22);
 }
+.kicker.is-up,
+.hero-pct.is-up,
+.multiple strong.is-up,
+.pulse strong.is-up {
+  color: #3dff9a;
+  text-shadow: 0 0 18px rgba(61, 255, 154, 0.35);
+}
+.kicker.is-down,
+.hero-pct.is-down,
+.multiple strong.is-down,
+.pulse strong.is-down {
+  color: #ff6b8a;
+  text-shadow: 0 0 18px rgba(255, 107, 138, 0.3);
+}
+.card.is-up {
+  box-shadow: inset 0 0 0 1px rgba(61, 255, 154, 0.22);
+}
+.card.is-down {
+  box-shadow: inset 0 0 0 1px rgba(255, 107, 138, 0.18);
+}
 .chip {
   display: inline-flex;
   margin-top: 12px;

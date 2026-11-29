@@ -272,7 +272,30 @@
     return chart;
   }
 
-  function updateChart(series, bottom) {
+  function setTone(el, up) {
+    if (!el) return;
+    el.classList.toggle("is-up", up);
+    el.classList.toggle("is-down", !up);
+  }
+
+  function chartColors(up) {
+    if (up) {
+      return {
+        lineColor: "#3dff9a",
+        topColor: "rgba(61, 255, 154, 0.42)",
+        bottomColor: "rgba(61, 255, 154, 0.02)",
+        marker: "#3dff9a",
+      };
+    }
+    return {
+      lineColor: "#ff6b8a",
+      topColor: "rgba(255, 93, 142, 0.42)",
+      bottomColor: "rgba(255, 23, 79, 0.02)",
+      marker: "#ff5d8e",
+    };
+  }
+
+  function updateChart(series, bottom, up) {
     ensureChart();
     if (!areaSeries) return;
 
@@ -281,6 +304,14 @@
       value: ((p.c / bottom) - 1) * 100,
     }));
 
+    const c = chartColors(up);
+    areaSeries.applyOptions({
+      lineColor: c.lineColor,
+      topColor: c.topColor,
+      bottomColor: c.bottomColor,
+      crosshairMarkerBorderColor: c.marker,
+      priceLineColor: c.lineColor,
+    });
     areaSeries.setData(data);
     chart.timeScale().fitContent();
   }
@@ -330,10 +361,20 @@
     setText("pulse-label", `24H ${asset.label} PULSE`);
     setText("pulse-change", fmtPct(quote.change24h));
 
+    const dayUp = Number.isFinite(quote.change24h) ? quote.change24h >= 0 : up;
+    setTone($("performance-direction"), up);
+    setTone($("bottom-performance"), up);
+    setTone($("bottom-multiple"), up);
+    setTone($("pulse-change"), dayUp);
+    $("bottom-performance")?.closest(".card")?.classList.toggle("is-up", up);
+    $("bottom-performance")?.closest(".card")?.classList.toggle("is-down", !up);
+    $("pulse-change")?.closest(".pulse")?.classList.toggle("is-up", dayUp);
+    $("pulse-change")?.closest(".pulse")?.classList.toggle("is-down", !dayUp);
+
     const logo = $("brand-asset-logo");
     if (logo) logo.src = asset.logo;
 
-    updateChart(series, bottom);
+    updateChart(series, bottom, up);
     updateCycle(multiple);
 
     setStatus(
