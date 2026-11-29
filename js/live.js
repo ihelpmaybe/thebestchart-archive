@@ -159,8 +159,84 @@
   let chart = null;
   let candleSeries = null;
   let areaSeries = null;
+  let revealGen = 0;
+  let revealTimer = 0;
+  let revealActive = false;
+  let lastRevealSig = "";
+  /** @type {HTMLElement | null} */
+  let revealPane = null;
+
+  /** Line wipe only — scale/data already final. */
+  const REVEAL_MS = 4000;
 
   const $ = (id) => document.getElementById(id);
+
+  function plotPaneEl() {
+    const host = $("chart-host");
+    if (!host) return null;
+    const cells = host.querySelectorAll(".tv-lightweight-charts table tr:first-child > td");
+    // [left % scale | plot pane]
+    if (cells.length >= 2) return /** @type {HTMLElement} */ (cells[1]);
+    return /** @type {HTMLElement | null} */ (cells[0] || null);
+  }
+
+  function clearRevealClip() {
+    if (revealPane) {
+      revealPane.style.transition = "";
+      revealPane.style.clipPath = "";
+      revealPane = null;
+    }
+  }
+
+  function stopReveal() {
+    revealGen += 1;
+    revealActive = false;
+    if (revealTimer) {
+      window.clearTimeout(revealTimer);
+      revealTimer = 0;
+    }
+    clearRevealClip();
+  }
+
+  /**
+   * Full series + final scale first (invisible).
+   * Then wipe left→right so only visibility changes — not %, not scale.
+   */
+  function revealLineLeftToRight() {
+    stopReveal();
+    const gen = revealGen;
+    const pane = plotPaneEl();
+    if (!pane || !areaSeries) {
+      areaSeries?.applyOptions({ lastValueVisible: true, priceLineVisible: true });
+      return;
+    }
+
+    revealActive = true;
+    revealPane = pane;
+    areaSeries.applyOptions({ lastValueVisible: false, priceLineVisible: false });
+
+    // Hide plot; axes on the left stay put
+    pane.style.transition = "none";
+    pane.style.clipPath = "inset(0 100% 0 0)";
+    void pane.offsetWidth;
+
+    // Two frames so layout/scale settle before the wipe
+    requestAnimationFrame(() => {
+      requestAnimationFrame(() => {
+        if (gen !== revealGen) return;
+        pane.style.transition = `clip-path ${REVEAL_MS}ms linear`;
+        pane.style.clipPath = "inset(0 0% 0 0)";
+      });
+    });
+
+    revealTimer = window.setTimeout(() => {
+      if (gen !== revealGen) return;
+      revealTimer = 0;
+      clearRevealClip();
+      areaSeries.applyOptions({ lastValueVisible: true, priceLineVisible: true });
+      revealActive = false;
+    }, REVEAL_MS + 60);
+  }
 
   function sleep(ms) {
     return new Promise((r) => setTimeout(r, ms));
@@ -699,6 +775,7 @@
           : "DEX";
 
     if (!bars.length || !(bottom > 0)) {
+      stopReveal();
       candleSeries.setData([]);
       areaSeries.setData([]);
       setText("chart-title", `${asset.label} · WAITING ON CANDLES`);
@@ -717,6 +794,7 @@
       value: ((p.c / bottom) - 1) * 100,
     }));
     const maxPct = Math.max(1, ...pctBars.map((p) => p.value));
+    const sig = `${asset.label}|${bars[0].t}|${bars[bars.length - 1].t}|${bars.length}|${bottom}`;
 
     candleSeries.applyOptions({ visible: false });
     areaSeries.applyOptions({
@@ -727,8 +805,8 @@
       crosshairMarkerBorderColor: c.marker,
       priceLineColor: c.lineColor,
       priceFormat: PCT_PRICE_FORMAT,
-      lastValueVisible: true,
-      priceLineVisible: true,
+      lastValueVisible: false,
+      priceLineVisible: false,
       autoscaleInfoProvider: () => ({
         priceRange: {
           minValue: 0,
@@ -736,8 +814,18 @@
         },
       }),
     });
+    // Paint the full final chart first (scale + %), then wipe-reveal the line only
     areaSeries.setData(pctBars);
     chart.timeScale().fitContent();
+
+    if (sig !== lastRevealSig) {
+      lastRevealSig = sig;
+      revealLineLeftToRight();
+    } else if (revealActive) {
+      // mid-wipe refresh — do not interrupt
+    } else {
+      areaSeries.applyOptions({ lastValueVisible: true, priceLineVisible: true });
+    }
 
     setText("chart-kicker", `FROM THE LOW · DAILY % · ${srcTag}`);
     setText("chart-title", `${asset.label} · FROM THE LOW`);
