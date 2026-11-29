@@ -11,9 +11,6 @@
   const REFRESH_MS = 45_000;
   const CANDLE_TTL_MS = 5 * 60_000;
   const SITE = "ihelpmaybe.github.io";
-  /** @type {"usd"|"bottom"} */
-  let chartMode = "bottom";
-
   const ASSETS = {
     HEX: {
       symbol: "HEX",
@@ -668,11 +665,6 @@
     if (meta) meta.setAttribute("content", brandChartColors(t).meta);
   }
 
-  function syncModeButtons() {
-    $("mode-usd")?.setAttribute("aria-pressed", chartMode === "usd" ? "true" : "false");
-    $("mode-bottom")?.setAttribute("aria-pressed", chartMode === "bottom" ? "true" : "false");
-  }
-
   function updateChart(payload, up) {
     ensureChart();
     if (!candleSeries || !areaSeries) return;
@@ -707,99 +699,51 @@
     if (typeof areaSeries.setMarkers === "function") areaSeries.setMarkers([]);
     if (typeof candleSeries.setMarkers === "function") candleSeries.setMarkers([]);
 
-    if (chartMode === "usd") {
-      candleSeries.applyOptions({
-        visible: true,
-        upColor: c.lineColor,
-        downColor: c.lineColor,
-        borderUpColor: c.lineColor,
-        borderDownColor: c.lineColor,
-        wickUpColor: c.marker,
-        wickDownColor: c.marker,
-        autoscaleInfoProvider: undefined,
-      });
-      areaSeries.applyOptions({ visible: false });
-      // First bar pinned to the local bottom print so the left edge is the low
-      candleSeries.setData(
-        bars.map((p, i) => {
-          if (i === 0) {
-            return {
-              time: p.t,
-              open: bottom,
-              high: Math.max(p.h ?? p.c, bottom),
-              low: bottom,
-              close: bottom,
-            };
-          }
-          return {
-            time: p.t,
-            open: p.o ?? p.c,
-            high: p.h ?? p.c,
-            low: p.l ?? p.c,
-            close: p.c,
-          };
-        })
-      );
-      if (typeof candleSeries.setMarkers === "function") {
-        candleSeries.setMarkers([
-          {
-            time: bars[0].t,
-            position: "belowBar",
-            color: c.marker,
-            shape: "circle",
-            text: "THE BOTTOM",
-          },
-        ]);
-      }
-      setText("chart-kicker", `LIVE USD · DAILY · FROM THE BOTTOM · ${srcTag}`);
-      setText("chart-title", `${asset.label} · FROM THE BOTTOM`);
-    } else {
-      // From-bottom %: left edge is always 0% (THE BOTTOM), then climb
-      const pctBars = bars.map((p, i) => ({
-        time: p.t,
-        value: i === 0 ? 0 : ((p.c / bottom) - 1) * 100,
-      }));
-      const maxPct = Math.max(1, ...pctBars.map((p) => p.value));
+    // From-bottom % only — left edge is always 0% (THE BOTTOM)
+    const pctBars = bars.map((p, i) => ({
+      time: p.t,
+      value: i === 0 ? 0 : ((p.c / bottom) - 1) * 100,
+    }));
+    const maxPct = Math.max(1, ...pctBars.map((p) => p.value));
 
-      candleSeries.applyOptions({ visible: false });
-      areaSeries.applyOptions({
-        visible: true,
-        lineColor: c.lineColor,
-        topColor: c.topColor,
-        bottomColor: c.bottomColor,
-        crosshairMarkerBorderColor: c.marker,
-        priceLineColor: c.lineColor,
-        autoscaleInfoProvider: () => ({
-          priceRange: {
-            minValue: 0,
-            maxValue: maxPct * 1.08,
-          },
-        }),
-      });
-      areaSeries.setData(pctBars);
+    candleSeries.applyOptions({ visible: false });
+    areaSeries.applyOptions({
+      visible: true,
+      lineColor: c.lineColor,
+      topColor: c.topColor,
+      bottomColor: c.bottomColor,
+      crosshairMarkerBorderColor: c.marker,
+      priceLineColor: c.lineColor,
+      autoscaleInfoProvider: () => ({
+        priceRange: {
+          minValue: 0,
+          maxValue: maxPct * 1.08,
+        },
+      }),
+    });
+    areaSeries.setData(pctBars);
 
-      bottomPriceLine = areaSeries.createPriceLine({
-        price: 0,
-        color: "rgba(255,255,255,0.55)",
-        lineWidth: 1,
-        lineStyle: 2,
-        axisLabelVisible: true,
-        title: "THE BOTTOM",
-      });
-      if (typeof areaSeries.setMarkers === "function") {
-        areaSeries.setMarkers([
-          {
-            time: bars[0].t,
-            position: "belowBar",
-            color: c.marker,
-            shape: "circle",
-            text: "THE BOTTOM",
-          },
-        ]);
-      }
-      setText("chart-kicker", `FROM THE BOTTOM · DAILY · ${srcTag}`);
-      setText("chart-title", `${asset.label} · FROM THE BOTTOM`);
+    bottomPriceLine = areaSeries.createPriceLine({
+      price: 0,
+      color: "rgba(255,255,255,0.55)",
+      lineWidth: 1,
+      lineStyle: 2,
+      axisLabelVisible: true,
+      title: "THE BOTTOM",
+    });
+    if (typeof areaSeries.setMarkers === "function") {
+      areaSeries.setMarkers([
+        {
+          time: bars[0].t,
+          position: "belowBar",
+          color: c.marker,
+          shape: "circle",
+          text: "THE BOTTOM",
+        },
+      ]);
     }
+    setText("chart-kicker", `FROM THE BOTTOM · DAILY · ${srcTag}`);
+    setText("chart-title", `${asset.label} · FROM THE BOTTOM`);
 
     chart.timeScale().fitContent();
 
@@ -874,7 +818,6 @@
 
     updateChart({ ...payload, asset, series }, up);
     updateCycle(multiple);
-    syncModeButtons();
 
     const srcLabel =
       payload.candleSource === "paprika"
@@ -1405,22 +1348,6 @@
         if (key) refresh(key);
       });
     });
-    const redraw = () => {
-      syncModeButtons();
-      const payload = cache.get(current);
-      if (payload) {
-        apply(current, payload);
-        if (payload.quote) enrichCandles(current, payload.quote);
-      }
-    };
-    $("mode-usd")?.addEventListener("click", () => {
-      chartMode = "usd";
-      redraw();
-    });
-    $("mode-bottom")?.addEventListener("click", () => {
-      chartMode = "bottom";
-      redraw();
-    });
     $("quick-share")?.addEventListener("click", () => openShare("today"));
     $("share-today")?.addEventListener("click", () => {
       shareMode = "today";
@@ -1452,7 +1379,6 @@
       }
       ensureChart();
       wire();
-      syncModeButtons();
       refresh("HEX");
       timer = window.setInterval(() => refresh(current), REFRESH_MS);
     };

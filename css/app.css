@@ -501,14 +501,6 @@ a {
   flex-wrap: wrap;
   justify-content: flex-end;
 }
-.mode-tabs {
-  display: inline-flex;
-  gap: 6px;
-  flex-wrap: wrap;
-}
-.mode-tabs .btn.mode {
-  padding: 8px 10px;
-}
 .chart-proof {
   margin: 8px 0 0;
   font-size: 11px;
