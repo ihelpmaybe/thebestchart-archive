@@ -95,6 +95,17 @@ body[data-theme="provex"] {
     linear-gradient(132deg, #9a1aff 0%, #5a0a7a 45%, #1a0228 100%) !important;
   background-attachment: fixed !important;
 }
+html[data-theme="inc"],
+body[data-theme="inc"] {
+  --brand: #3dff9a;
+  --brand-soft: rgba(61, 255, 154, 0.45);
+  background:
+    radial-gradient(1100px 760px at -8% 10%, rgba(61, 255, 154, 0.45), transparent 62%),
+    radial-gradient(900px 640px at 92% 0%, rgba(10, 140, 70, 0.75), transparent 68%),
+    radial-gradient(720px 520px at 50% 100%, rgba(3, 40, 20, 0.55), transparent 70%),
+    linear-gradient(132deg, #1fd67a 0%, #0a8a4a 48%, #031a0c 100%) !important;
+  background-attachment: fixed !important;
+}
 html[data-theme="pls"],
 body[data-theme="pls"] {
   /* Original Pulse face: purple shell + cyan climb line */

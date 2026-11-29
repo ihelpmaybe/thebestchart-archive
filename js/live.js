@@ -90,7 +90,7 @@
       shareTitleUp: "INC IS UP",
       shareTitleDown: "INC IS DOWN",
       tagline: "FROM THE BOTTOM",
-      theme: "hex",
+      theme: "inc",
       logo: "assets/hex-3d-token-v5.webp",
       dexUrl: "https://dexscreener.com/pulsechain/0xf808bb6265e9ca27002c0a04562bf50d4fe37eaa",
     },
@@ -632,6 +632,15 @@
         meta: "#5a0a6a",
       };
     }
+    if (theme === "inc") {
+      return {
+        lineColor: "#3dff9a",
+        topColor: "rgba(61, 255, 154, 0.45)",
+        bottomColor: "rgba(20, 160, 90, 0.03)",
+        marker: "#9effc8",
+        meta: "#0a6a3a",
+      };
+    }
     if (theme === "meme") {
       return {
         lineColor: "#2fe0c0",
@@ -980,6 +989,17 @@
         up: "#ff6ad5",
         down: "#ff6ad5",
         glass: "rgba(50, 10, 70, 0.5)",
+      };
+    }
+    if (theme === "inc") {
+      return {
+        g0: "#031a0c",
+        g1: "#0a8a4a",
+        g2: "#3dff9a",
+        accent: "#9effc8",
+        up: "#3dff9a",
+        down: "#3dff9a",
+        glass: "rgba(4, 40, 20, 0.5)",
       };
     }
     if (theme === "meme") {
