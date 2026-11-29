@@ -205,15 +205,18 @@
 
     drawActive = true;
     const t0 = performance.now();
+    let lastCount = 0;
     areaSeries.setData(points.slice(0, 1));
 
     function frame(now) {
       if (gen !== drawGen) return;
+      // Linear in wall-clock time so 4s means 4s of visible drawing
       const u = Math.min(1, (now - t0) / DRAW_MS);
-      // gentle ease-in-out, still spans the full 4s
-      const eased = u < 0.5 ? 2 * u * u : 1 - Math.pow(-2 * u + 2, 2) / 2;
-      const count = Math.max(1, Math.min(n, Math.round(eased * (n - 1)) + 1));
-      areaSeries.setData(points.slice(0, count));
+      const count = Math.max(1, Math.min(n, Math.ceil(u * n)));
+      if (count !== lastCount) {
+        lastCount = count;
+        areaSeries.setData(points.slice(0, count));
+      }
       if (u < 1) {
         drawRaf = requestAnimationFrame(frame);
       } else {
