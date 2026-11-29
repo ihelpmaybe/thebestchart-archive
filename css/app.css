@@ -119,13 +119,13 @@ body[data-theme="pls"] {
 }
 html[data-theme="plsx"],
 body[data-theme="plsx"] {
-  --brand: #ff6ad5;
-  --brand-soft: rgba(255, 106, 213, 0.45);
+  --brand: #00e5c0;
+  --brand-soft: rgba(0, 229, 192, 0.45);
   background:
-    radial-gradient(1100px 760px at -6% 8%, rgba(255, 60, 200, 0.5), transparent 60%),
-    radial-gradient(900px 640px at 94% 0%, rgba(140, 40, 200, 0.75), transparent 66%),
-    radial-gradient(720px 520px at 48% 100%, rgba(40, 8, 70, 0.6), transparent 70%),
-    linear-gradient(132deg, #9a1aff 0%, #5a0a7a 45%, #1a0228 100%) !important;
+    radial-gradient(1100px 760px at -8% 10%, rgba(0, 229, 192, 0.4), transparent 62%),
+    radial-gradient(900px 640px at 92% 0%, rgba(0, 90, 80, 0.8), transparent 68%),
+    radial-gradient(720px 520px at 50% 100%, rgba(2, 20, 22, 0.7), transparent 70%),
+    linear-gradient(132deg, #0a8a78 0%, #044840 48%, #021412 100%) !important;
   background-attachment: fixed !important;
 }
 html[data-theme="pdai"],
