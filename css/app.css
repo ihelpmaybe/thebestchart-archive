@@ -118,6 +118,39 @@ body[data-theme="pls"] {
     linear-gradient(132deg, #6b1aff 0%, #3a0a7a 42%, #14022e 100%) !important;
   background-attachment: fixed !important;
 }
+html[data-theme="plsx"],
+body[data-theme="plsx"] {
+  --brand: #ff8c32;
+  --brand-soft: rgba(255, 140, 50, 0.45);
+  background:
+    radial-gradient(1100px 760px at -8% 10%, rgba(255, 140, 50, 0.5), transparent 62%),
+    radial-gradient(900px 640px at 92% 0%, rgba(180, 60, 10, 0.75), transparent 68%),
+    radial-gradient(720px 520px at 50% 100%, rgba(40, 12, 0, 0.6), transparent 70%),
+    linear-gradient(132deg, #e86a12 0%, #8a3a08 48%, #1a0800 100%) !important;
+  background-attachment: fixed !important;
+}
+html[data-theme="pdai"],
+body[data-theme="pdai"] {
+  --brand: #f0c14b;
+  --brand-soft: rgba(240, 193, 75, 0.45);
+  background:
+    radial-gradient(1100px 760px at -8% 10%, rgba(240, 193, 75, 0.45), transparent 62%),
+    radial-gradient(900px 640px at 92% 0%, rgba(120, 90, 20, 0.75), transparent 68%),
+    radial-gradient(720px 520px at 50% 100%, rgba(30, 22, 4, 0.6), transparent 70%),
+    linear-gradient(132deg, #c9a030 0%, #6a5210 48%, #1a1404 100%) !important;
+  background-attachment: fixed !important;
+}
+html[data-theme="pcock"],
+body[data-theme="pcock"] {
+  --brand: #ffe14d;
+  --brand-soft: rgba(255, 225, 77, 0.45);
+  background:
+    radial-gradient(1100px 760px at -8% 10%, rgba(255, 225, 77, 0.4), transparent 62%),
+    radial-gradient(900px 640px at 92% 0%, rgba(160, 110, 0, 0.75), transparent 68%),
+    radial-gradient(720px 520px at 50% 100%, rgba(30, 20, 0, 0.6), transparent 70%),
+    linear-gradient(132deg, #d4a010 0%, #6a4a00 48%, #1a1200 100%) !important;
+  background-attachment: fixed !important;
+}
 html[data-theme="meme"],
 body[data-theme="meme"] {
   --brand: #2fe0c0;

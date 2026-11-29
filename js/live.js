@@ -74,7 +74,7 @@
       shareTitleUp: "PLSX IS UP",
       shareTitleDown: "PLSX IS DOWN",
       tagline: "FROM THE BOTTOM",
-      theme: "pls",
+      theme: "plsx",
       logo: "assets/hex-3d-token-v5.webp",
       dexUrl: "https://dexscreener.com/pulsechain/0x1b45b9148791d3a104184cd5dfe5ce57193a3ee9",
     },
@@ -106,7 +106,7 @@
       shareTitleUp: "pDAI IS UP",
       shareTitleDown: "pDAI IS DOWN",
       tagline: "FROM THE BOTTOM",
-      theme: "meme",
+      theme: "pdai",
       logo: "assets/hex-3d-token-v5.webp",
       dexUrl: "https://dexscreener.com/pulsechain/0x25687d10560849173d3bcce0f67ec930517f35d4",
     },
@@ -122,7 +122,7 @@
       shareTitleUp: "pCOCK IS UP",
       shareTitleDown: "pCOCK IS DOWN",
       tagline: "FROM THE BOTTOM",
-      theme: "meme",
+      theme: "pcock",
       logo: "assets/hex-3d-token-v5.webp",
       dexUrl: "https://dexscreener.com/pulsechain/0xe8b0d62468802924662a21c8c666a2fec97affe6",
     },
@@ -764,6 +764,33 @@
         meta: "#0a6a3a",
       };
     }
+    if (theme === "plsx") {
+      return {
+        lineColor: "#ff8c32",
+        topColor: "rgba(255, 140, 50, 0.45)",
+        bottomColor: "rgba(255, 100, 20, 0.03)",
+        marker: "#ffd0a0",
+        meta: "#6a2808",
+      };
+    }
+    if (theme === "pdai") {
+      return {
+        lineColor: "#f0c14b",
+        topColor: "rgba(240, 193, 75, 0.45)",
+        bottomColor: "rgba(180, 130, 20, 0.03)",
+        marker: "#ffe9a0",
+        meta: "#5a4208",
+      };
+    }
+    if (theme === "pcock") {
+      return {
+        lineColor: "#ffe14d",
+        topColor: "rgba(255, 225, 77, 0.45)",
+        bottomColor: "rgba(200, 140, 0, 0.04)",
+        marker: "#fff6b0",
+        meta: "#5a3a00",
+      };
+    }
     if (theme === "meme") {
       return {
         lineColor: "#2fe0c0",
@@ -1159,6 +1186,39 @@
         glass: "rgba(4, 40, 20, 0.5)",
       };
     }
+    if (theme === "plsx") {
+      return {
+        g0: "#1a0800",
+        g1: "#c45a10",
+        g2: "#ff8c32",
+        accent: "#ffd0a0",
+        up: "#ff8c32",
+        down: "#ff8c32",
+        glass: "rgba(40, 16, 4, 0.5)",
+      };
+    }
+    if (theme === "pdai") {
+      return {
+        g0: "#1a1404",
+        g1: "#8a6a18",
+        g2: "#f0c14b",
+        accent: "#ffe9a0",
+        up: "#f0c14b",
+        down: "#f0c14b",
+        glass: "rgba(40, 30, 8, 0.5)",
+      };
+    }
+    if (theme === "pcock") {
+      return {
+        g0: "#1a1200",
+        g1: "#a07800",
+        g2: "#ffe14d",
+        accent: "#fff6b0",
+        up: "#ffe14d",
+        down: "#ffe14d",
+        glass: "rgba(40, 28, 0, 0.5)",
+      };
+    }
     if (theme === "meme") {
       return {
         g0: "#031820",
@@ -1368,8 +1428,7 @@
     ctx.textAlign = "left";
 
     let title;
-    if (mode === "today" && asset.theme === "meme") title = `${asset.label} 24H`;
-    else if (mode === "bottom") title = up ? asset.shareTitleUp : asset.shareTitleDown;
+    if (mode === "bottom") title = up ? asset.shareTitleUp : asset.shareTitleDown;
     else if (mode === "today") title = up ? `${asset.label} IS UP` : `${asset.label} IS DOWN`;
     else title = up ? asset.shareTitleUp : asset.shareTitleDown;
 
