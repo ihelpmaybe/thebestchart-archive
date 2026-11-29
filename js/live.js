@@ -801,11 +801,11 @@
       };
     }
     return {
-      lineColor: "#ff5d8e",
-      topColor: "rgba(255, 93, 142, 0.42)",
-      bottomColor: "rgba(255, 23, 79, 0.02)",
-      marker: "#ff8fab",
-      meta: "#c70024",
+      lineColor: "#ff00ff",
+      topColor: "rgba(255, 0, 255, 0.42)",
+      bottomColor: "rgba(255, 15, 111, 0.04)",
+      marker: "#ff9aff",
+      meta: "#111111",
     };
   }
 
@@ -1231,13 +1231,13 @@
       };
     }
     return {
-      g0: "#3a0010",
-      g1: "#c70035",
-      g2: "#ff4d9a",
-      accent: "#ffb3d0",
-      up: "#ff5d8e",
-      down: "#ff5d8e",
-      glass: "rgba(28, 0, 12, 0.5)",
+      g0: "#111111",
+      g1: "#ff0f6f",
+      g2: "#ff00ff",
+      accent: "#ffdb01",
+      up: "#ff00ff",
+      down: "#ff00ff",
+      glass: "rgba(17, 17, 17, 0.55)",
     };
   }
 

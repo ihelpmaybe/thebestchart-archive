@@ -47,14 +47,14 @@ body {
 body {
   color: var(--text);
   font: 500 15px/1.45 var(--font-body);
-  /* Default = HEX red — brand locked, not up/down */
-  --brand: #ff5d8e;
-  --brand-soft: rgba(255, 93, 142, 0.35);
+  /* Default = HEX.com gradient on #111 — magenta, not fire-engine red */
+  --brand: #ff00ff;
+  --brand-soft: rgba(255, 0, 255, 0.4);
   background:
-    radial-gradient(1000px 720px at -8% 12%, rgba(255, 0, 145, 0.95), transparent 66%),
-    radial-gradient(850px 620px at 90% 8%, rgba(255, 19, 35, 0.72), transparent 70%),
-    radial-gradient(720px 520px at 55% 100%, rgba(255, 0, 72, 0.34), transparent 72%),
-    linear-gradient(128deg, #e90051 0%, #c70024 48%, #68000f 100%);
+    radial-gradient(900px 680px at 0% 8%, rgba(255, 219, 1, 0.32), transparent 52%),
+    radial-gradient(820px 620px at 55% 0%, rgba(255, 15, 111, 0.5), transparent 58%),
+    radial-gradient(900px 700px at 100% 12%, rgba(255, 0, 255, 0.58), transparent 60%),
+    linear-gradient(128deg, #1a0a18 0%, #111111 48%, #1a0024 100%);
   background-attachment: fixed;
   transition: background 0.45s ease;
   -webkit-font-smoothing: antialiased;
@@ -63,13 +63,13 @@ body {
 /* Asset brand shells — chart + page stay this color always */
 html[data-theme="hex"],
 body[data-theme="hex"] {
-  --brand: #ff5d8e;
-  --brand-soft: rgba(255, 93, 142, 0.35);
+  --brand: #ff00ff;
+  --brand-soft: rgba(255, 0, 255, 0.4);
   background:
-    radial-gradient(1000px 720px at -8% 12%, rgba(255, 0, 145, 0.95), transparent 66%),
-    radial-gradient(850px 620px at 90% 8%, rgba(255, 19, 35, 0.72), transparent 70%),
-    radial-gradient(720px 520px at 55% 100%, rgba(255, 0, 72, 0.34), transparent 72%),
-    linear-gradient(128deg, #e90051 0%, #c70024 48%, #68000f 100%) !important;
+    radial-gradient(900px 680px at 0% 8%, rgba(255, 219, 1, 0.32), transparent 52%),
+    radial-gradient(820px 620px at 55% 0%, rgba(255, 15, 111, 0.5), transparent 58%),
+    radial-gradient(900px 700px at 100% 12%, rgba(255, 0, 255, 0.58), transparent 60%),
+    linear-gradient(128deg, #1a0a18 0%, #111111 48%, #1a0024 100%) !important;
   background-attachment: fixed !important;
 }
 html[data-theme="ehex"],
