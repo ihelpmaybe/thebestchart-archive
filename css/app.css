@@ -408,6 +408,29 @@ a {
   align-items: flex-start;
   flex-wrap: wrap;
 }
+.chart-tools {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+}
+.mode-tabs {
+  display: inline-flex;
+  gap: 6px;
+}
+.mode-tabs .btn.mode {
+  padding: 8px 10px;
+}
+.chart-proof {
+  margin: 8px 0 0;
+  font-size: 11px;
+  color: var(--faint);
+  font-weight: 600;
+}
+.chart-proof a {
+  color: #ff8fab;
+}
 .chart-head h2 {
   margin: 4px 0 0;
   font: 700 18px/1.15 var(--font-display);

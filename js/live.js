@@ -6,9 +6,12 @@
   "use strict";
 
   const TARGET_MULTIPLE = 10000;
-  const OHLCV_LIMIT = 180;
+  const OHLCV_DAY_LIMIT = 180;
+  const OHLCV_HOUR_LIMIT = 168; // 7d hourly — denser, looks like a real chart
   const REFRESH_MS = 60_000;
   const SITE = "ihelpmaybe.github.io";
+  /** @type {"usd"|"bottom"} */
+  let chartMode = "usd";
 
   const ASSETS = {
     HEX: {
@@ -119,6 +122,7 @@
   const imgCache = new Map();
 
   let chart = null;
+  let candleSeries = null;
   let areaSeries = null;
 
   const $ = (id) => document.getElementById(id);
@@ -179,17 +183,30 @@
     };
   }
 
-  async function loadHistory(asset) {
-    const url =
-      `https://api.geckoterminal.com/api/v2/networks/${asset.chain}/pools/` +
-      `${asset.pool}/ohlcv/day?aggregate=1&limit=${OHLCV_LIMIT}`;
-    const data = await fetchJson(url);
-    const list = data?.data?.attributes?.ohlcv_list;
-    if (!Array.isArray(list) || !list.length) throw new Error("no ohlcv for " + asset.symbol);
+  function mapOhlcv(list) {
     return list
-      .map((row) => ({ t: row[0], c: Number(row[4]), l: Number(row[3]) }))
+      .map((row) => ({
+        t: row[0],
+        o: Number(row[1]),
+        h: Number(row[2]),
+        l: Number(row[3]),
+        c: Number(row[4]),
+        v: Number(row[5]),
+      }))
       .filter((p) => Number.isFinite(p.c) && p.c > 0)
       .reverse();
+  }
+
+  async function loadOhlcv(asset, timeframe, limit) {
+    const url =
+      `https://api.geckoterminal.com/api/v2/networks/${asset.chain}/pools/` +
+      `${asset.pool}/ohlcv/${timeframe}?aggregate=1&limit=${limit}`;
+    const data = await fetchJson(url);
+    const list = data?.data?.attributes?.ohlcv_list;
+    if (!Array.isArray(list) || !list.length) {
+      throw new Error("no ohlcv for " + asset.symbol + " " + timeframe);
+    }
+    return mapOhlcv(list);
   }
 
   function resolveBottom(asset, series) {
@@ -198,6 +215,23 @@
       return asset.measuredBottom;
     }
     return seriesLow;
+  }
+
+  function addSeriesCompat(kind, opts) {
+    const LW = window.LightweightCharts;
+    if (kind === "candlestick") {
+      if (typeof chart.addCandlestickSeries === "function") return chart.addCandlestickSeries(opts);
+      if (typeof chart.addSeries === "function" && LW.CandlestickSeries) {
+        return chart.addSeries(LW.CandlestickSeries, opts);
+      }
+    }
+    if (kind === "area") {
+      if (typeof chart.addAreaSeries === "function") return chart.addAreaSeries(opts);
+      if (typeof chart.addSeries === "function" && LW.AreaSeries) {
+        return chart.addSeries(LW.AreaSeries, opts);
+      }
+    }
+    throw new Error("no " + kind + " series API");
   }
 
   function ensureChart() {
@@ -222,7 +256,7 @@
       },
       rightPriceScale: {
         borderVisible: false,
-        scaleMargins: { top: 0.12, bottom: 0.08 },
+        scaleMargins: { top: 0.08, bottom: 0.08 },
       },
       timeScale: {
         borderVisible: false,
@@ -230,6 +264,7 @@
         secondsVisible: false,
       },
       crosshair: {
+        mode: window.LightweightCharts.CrosshairMode?.Normal ?? 0,
         vertLine: { color: "rgba(255,255,255,0.25)", labelBackgroundColor: "#7a0018" },
         horzLine: { color: "rgba(255,255,255,0.25)", labelBackgroundColor: "#7a0018" },
       },
@@ -237,38 +272,37 @@
       handleScale: { axisPressedMouseMove: true, mouseWheel: true, pinch: true },
     });
 
-    const areaOpts = {
-      lineColor: "#ffffff",
-      topColor: "rgba(255, 93, 142, 0.45)",
-      bottomColor: "rgba(255, 23, 79, 0.02)",
+    candleSeries = addSeriesCompat("candlestick", {
+      upColor: "#3dff9a",
+      downColor: "#ff4d6d",
+      borderUpColor: "#3dff9a",
+      borderDownColor: "#ff4d6d",
+      wickUpColor: "#3dff9a",
+      wickDownColor: "#ff4d6d",
+      priceFormat: { type: "price", precision: 8, minMove: 0.00000001 },
+    });
+
+    areaSeries = addSeriesCompat("area", {
+      lineColor: "#3dff9a",
+      topColor: "rgba(61, 255, 154, 0.35)",
+      bottomColor: "rgba(61, 255, 154, 0.02)",
       lineWidth: 2,
       priceLineVisible: true,
       lastValueVisible: true,
-      crosshairMarkerVisible: true,
-      crosshairMarkerRadius: 5,
-      crosshairMarkerBorderColor: "#ff5d8e",
-      crosshairMarkerBackgroundColor: "#fff",
       priceFormat: {
         type: "custom",
         formatter: (v) => fmtPct(v, 1),
         minMove: 0.01,
       },
-    };
-    // v4: addAreaSeries · v5: addSeries(AreaSeries)
-    if (typeof chart.addAreaSeries === "function") {
-      areaSeries = chart.addAreaSeries(areaOpts);
-    } else if (typeof chart.addSeries === "function" && window.LightweightCharts.AreaSeries) {
-      areaSeries = chart.addSeries(window.LightweightCharts.AreaSeries, areaOpts);
-    } else {
-      throw new Error("no area series API");
-    }
+    });
+    areaSeries.applyOptions({ visible: false });
 
     const ro = new ResizeObserver(() => {
       if (!chart || !host) return;
       chart.applyOptions({ width: host.clientWidth, height: host.clientHeight });
     });
     ro.observe(host);
-    chart.applyOptions({ width: host.clientWidth, height: Math.max(220, host.clientHeight) });
+    chart.applyOptions({ width: host.clientWidth, height: Math.max(260, host.clientHeight) });
     return chart;
   }
 
@@ -295,25 +329,65 @@
     };
   }
 
-  function updateChart(series, bottom, up) {
+  function syncModeButtons() {
+    $("mode-usd")?.setAttribute("aria-pressed", chartMode === "usd" ? "true" : "false");
+    $("mode-bottom")?.setAttribute("aria-pressed", chartMode === "bottom" ? "true" : "false");
+  }
+
+  function updateChart(payload, up) {
     ensureChart();
-    if (!areaSeries) return;
+    if (!candleSeries || !areaSeries) return;
 
-    const data = series.map((p) => ({
-      time: p.t,
-      value: ((p.c / bottom) - 1) * 100,
-    }));
+    const { hours, days, bottom, quote, asset } = payload;
+    const hourSeries = hours?.length ? hours : days;
+    const daySeries = days?.length ? days : hours;
 
-    const c = chartColors(up);
-    areaSeries.applyOptions({
-      lineColor: c.lineColor,
-      topColor: c.topColor,
-      bottomColor: c.bottomColor,
-      crosshairMarkerBorderColor: c.marker,
-      priceLineColor: c.lineColor,
-    });
-    areaSeries.setData(data);
+    if (chartMode === "usd") {
+      candleSeries.applyOptions({ visible: true });
+      areaSeries.applyOptions({ visible: false });
+      candleSeries.setData(
+        hourSeries.map((p) => ({
+          time: p.t,
+          open: p.o ?? p.c,
+          high: p.h ?? p.c,
+          low: p.l ?? p.c,
+          close: p.c,
+        }))
+      );
+      setText("chart-kicker", "LIVE USD · HOURLY · GECKOTERMINAL");
+      setText("chart-title", `${asset.label} · USD PRICE`);
+    } else {
+      candleSeries.applyOptions({ visible: false });
+      areaSeries.applyOptions({ visible: true });
+      const c = chartColors(up);
+      areaSeries.applyOptions({
+        lineColor: c.lineColor,
+        topColor: c.topColor,
+        bottomColor: c.bottomColor,
+        crosshairMarkerBorderColor: c.marker,
+        priceLineColor: c.lineColor,
+      });
+      areaSeries.setData(
+        daySeries.map((p) => ({
+          time: p.t,
+          value: ((p.c / bottom) - 1) * 100,
+        }))
+      );
+      setText("chart-kicker", "FROM MEASURED BOTTOM · DAILY");
+      setText("chart-title", `${asset.label} · BOTTOM TO NOW`);
+    }
+
     chart.timeScale().fitContent();
+
+    const last = hourSeries[hourSeries.length - 1];
+    const when = last ? new Date(last.t * 1000).toISOString().replace("T", " ").slice(0, 16) + "Z" : "—";
+    const proof = $("chart-proof");
+    if (proof) {
+      proof.innerHTML =
+        `${hourSeries.length} hourly candles · last close ${fmtPrice(last?.c)} @ ${when} · ` +
+        `Dex spot ${fmtPrice(quote.priceUsd)} · ` +
+        `<a href="${quote.url || asset.dexUrl}" target="_blank" rel="noopener noreferrer">verify on DexScreener</a>`;
+    }
   }
 
   function updateCycle(multiple) {
@@ -342,7 +416,8 @@
 
   function apply(assetKey, payload) {
     const asset = ASSETS[assetKey];
-    const { quote, series, bottom } = payload;
+    const { quote, days, hours, bottom } = payload;
+    const series = days?.length ? days : hours;
     const price = quote.priceUsd;
     const multiple = price / bottom;
     const perfPct = (multiple - 1) * 100;
@@ -356,8 +431,6 @@
     setText("bottom-multiple", fmtMult(multiple));
     setText("performance-context", `SINCE THE MEASURED ${asset.label} BOTTOM`);
     setText("cycle-title", `${asset.label} CYCLE PROGRESS`);
-    setText("chart-title", `${asset.label} · BOTTOM TO NOW`);
-    setText("chart-kicker", "FROM THE BOTTOM");
     setText("pulse-label", `24H ${asset.label} PULSE`);
     setText("pulse-change", fmtPct(quote.change24h));
 
@@ -374,8 +447,9 @@
     const logo = $("brand-asset-logo");
     if (logo) logo.src = asset.logo;
 
-    updateChart(series, bottom, up);
+    updateChart({ ...payload, asset, series }, up);
     updateCycle(multiple);
+    syncModeButtons();
 
     setStatus(
       `<strong>LIVE</strong> · public DexScreener + GeckoTerminal · bottom ${fmtPrice(bottom)} · ` +
@@ -396,12 +470,17 @@
     setStatus(`Loading ${asset.label}…`, "loading");
 
     try {
-      const [quote, series] = await Promise.all([loadQuote(asset), loadHistory(asset)]);
+      const [quote, days, hours] = await Promise.all([
+        loadQuote(asset),
+        loadOhlcv(asset, "day", OHLCV_DAY_LIMIT),
+        loadOhlcv(asset, "hour", OHLCV_HOUR_LIMIT).catch(() => []),
+      ]);
       if (!Number.isFinite(quote.priceUsd) || quote.priceUsd <= 0) {
         throw new Error("bad price");
       }
-      const bottom = resolveBottom(asset, series);
-      const payload = { quote, series, bottom, at: Date.now() };
+      const seriesForBottom = days.length ? days : hours;
+      const bottom = resolveBottom(asset, seriesForBottom);
+      const payload = { quote, days, hours, bottom, at: Date.now() };
       cache.set(assetKey, payload);
       apply(assetKey, payload);
     } catch (err) {
@@ -557,7 +636,8 @@
     ctx.fillStyle = "#fff";
     ctx.fillText("▲  " + pillText, 74, 399);
 
-    drawSpark(ctx, payload.series.map((p) => p.c).slice(-40), 48, 450, W - 420, 140, c.line);
+    const sparkSrc = (payload.hours?.length ? payload.hours : payload.days) || [];
+    drawSpark(ctx, sparkSrc.map((p) => p.c).slice(-40), 48, 450, W - 420, 140, c.line);
 
     ctx.fillStyle = "rgba(0,0,0,0.45)";
     roundRect(ctx, 48, H - 78, 480, 44, 22);
@@ -622,6 +702,18 @@
         if (key) refresh(key);
       });
     });
+    $("mode-usd")?.addEventListener("click", () => {
+      chartMode = "usd";
+      syncModeButtons();
+      const payload = cache.get(current);
+      if (payload) apply(current, payload);
+    });
+    $("mode-bottom")?.addEventListener("click", () => {
+      chartMode = "bottom";
+      syncModeButtons();
+      const payload = cache.get(current);
+      if (payload) apply(current, payload);
+    });
     $("quick-share")?.addEventListener("click", () => openShare("today"));
     $("share-today")?.addEventListener("click", () => {
       shareMode = "today";
@@ -644,10 +736,20 @@
   }
 
   function boot() {
-    ensureChart();
-    wire();
-    refresh("HEX");
-    timer = window.setInterval(() => refresh(current), REFRESH_MS);
+    // Wait for deferred Lightweight Charts if needed
+    let tries = 0;
+    const start = () => {
+      if (!window.LightweightCharts && tries++ < 40) {
+        window.setTimeout(start, 50);
+        return;
+      }
+      ensureChart();
+      wire();
+      syncModeButtons();
+      refresh("HEX");
+      timer = window.setInterval(() => refresh(current), REFRESH_MS);
+    };
+    start();
   }
 
   if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", boot);

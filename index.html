@@ -94,15 +94,22 @@
     <section class="card chart-card">
       <div class="chart-head">
         <div>
-          <div class="label" id="chart-kicker">FROM THE BOTTOM</div>
-          <h2 id="chart-title">HEX · BOTTOM TO NOW</h2>
+          <div class="label" id="chart-kicker">LIVE USD · GECKOTERMINAL</div>
+          <h2 id="chart-title">HEX · USD PRICE</h2>
         </div>
-        <div class="pulse">
-          <div class="label" id="pulse-label">24H HEX PULSE</div>
-          <strong id="pulse-change">—</strong>
+        <div class="chart-tools">
+          <div class="mode-tabs" role="group" aria-label="Chart mode">
+            <button type="button" class="btn mode" id="mode-usd" aria-pressed="true">USD price</button>
+            <button type="button" class="btn mode" id="mode-bottom" aria-pressed="false">From bottom %</button>
+          </div>
+          <div class="pulse">
+            <div class="label" id="pulse-label">24H HEX PULSE</div>
+            <strong id="pulse-change">—</strong>
+          </div>
         </div>
       </div>
-      <div class="chart-wrap" id="chart-host" role="img" aria-label="From-the-bottom price chart"></div>
+      <div class="chart-wrap" id="chart-host" role="img" aria-label="Live USD price chart"></div>
+      <p class="chart-proof" id="chart-proof">Waiting for market data…</p>
     </section>
 
     <footer class="site-foot">
