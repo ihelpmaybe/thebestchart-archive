@@ -31,6 +31,22 @@
       logo: "assets/hex-3d-token-v5.webp",
       dexUrl: "https://dexscreener.com/pulsechain/0xf1f4ee610b2babb05c635f726ef8b0c568c8dc65",
     },
+    eHEX: {
+      symbol: "eHEX",
+      label: "eHEX",
+      subtitle: "BRIDGED HEX · FROM THE BOTTOM",
+      token: "0x57fde0a71132198bbec939b98976993d8d89d225",
+      pool: "0xf0ea3efe42c11c8819948ec2d3179f4084863d3f",
+      chain: "pulsechain",
+      upCopy: "eHEX IS CLIMBING",
+      downCopy: "eHEX IS COOLING",
+      shareTitleUp: "eHEX IS CLIMBING",
+      shareTitleDown: "eHEX IS COOLING",
+      tagline: "FROM THE BOTTOM",
+      theme: "ehex",
+      logo: "assets/hex-3d-token-v5.webp",
+      dexUrl: "https://dexscreener.com/pulsechain/0xf0ea3efe42c11c8819948ec2d3179f4084863d3f",
+    },
     PLS: {
       symbol: "PLS",
       label: "PLS",
@@ -434,6 +450,7 @@
   }
 
   function clearUi(asset) {
+    setAssetTheme(asset.theme);
     setText("brand-subtitle", asset.subtitle);
     setText("asset-price-label", asset.label);
     setText("top-price", "—");
@@ -568,38 +585,54 @@
     return chart;
   }
 
-  function setTone(el, up) {
-    if (!el) return;
-    el.classList.toggle("is-up", up);
-    el.classList.toggle("is-down", !up);
-  }
-
-  function chartColors(up) {
-    if (up) {
+  /** Brand line + fill — locked to asset, never flips green/red with performance. */
+  function brandChartColors(theme) {
+    if (theme === "pls") {
       return {
-        lineColor: "#3dff9a",
-        topColor: "rgba(61, 255, 154, 0.42)",
-        bottomColor: "rgba(61, 255, 154, 0.02)",
-        marker: "#3dff9a",
+        lineColor: "#2ec8ff",
+        topColor: "rgba(46, 200, 255, 0.42)",
+        bottomColor: "rgba(46, 200, 255, 0.02)",
+        marker: "#9ef0ff",
+        meta: "#1a3fd0",
+      };
+    }
+    if (theme === "ehex") {
+      return {
+        lineColor: "#c77dff",
+        topColor: "rgba(199, 125, 255, 0.45)",
+        bottomColor: "rgba(122, 44, 255, 0.03)",
+        marker: "#e0b3ff",
+        meta: "#4a148c",
+      };
+    }
+    if (theme === "meme") {
+      return {
+        lineColor: "#2fe0c0",
+        topColor: "rgba(47, 224, 192, 0.42)",
+        bottomColor: "rgba(47, 224, 192, 0.02)",
+        marker: "#ffe566",
+        meta: "#0a6a78",
       };
     }
     return {
-      lineColor: "#ff6b8a",
+      lineColor: "#ff5d8e",
       topColor: "rgba(255, 93, 142, 0.42)",
       bottomColor: "rgba(255, 23, 79, 0.02)",
-      marker: "#ff5d8e",
+      marker: "#ff8fab",
+      meta: "#c70024",
     };
   }
 
-  /** Page shell always matches the chart line color (green↔red). */
-  function setPageTone(up) {
-    const tone = up ? "up" : "down";
-    document.documentElement.dataset.tone = tone;
-    document.body.dataset.tone = tone;
-    document.body.classList.toggle("tone-up", up);
-    document.body.classList.toggle("tone-down", !up);
-    const theme = document.querySelector('meta[name="theme-color"]');
-    if (theme) theme.setAttribute("content", up ? "#0a9a4e" : "#c70024");
+  /** Page shell = asset brand (HEX red, eHEX purple, PLS cyan…). */
+  function setAssetTheme(theme) {
+    const t = theme || "hex";
+    document.documentElement.dataset.theme = t;
+    document.body.dataset.theme = t;
+    document.body.classList.remove("tone-up", "tone-down");
+    delete document.documentElement.dataset.tone;
+    delete document.body.dataset.tone;
+    const meta = document.querySelector('meta[name="theme-color"]');
+    if (meta) meta.setAttribute("content", brandChartColors(t).meta);
   }
 
   function syncModeButtons() {
@@ -627,8 +660,19 @@
       return;
     }
 
+    setAssetTheme(asset.theme);
+    const c = brandChartColors(asset.theme);
+
     if (chartMode === "usd") {
-      candleSeries.applyOptions({ visible: true });
+      candleSeries.applyOptions({
+        visible: true,
+        upColor: c.lineColor,
+        downColor: c.lineColor,
+        borderUpColor: c.lineColor,
+        borderDownColor: c.lineColor,
+        wickUpColor: c.marker,
+        wickDownColor: c.marker,
+      });
       areaSeries.applyOptions({ visible: false });
       candleSeries.setData(
         bars.map((p) => ({
@@ -639,20 +683,12 @@
           close: p.c,
         }))
       );
-      const lastBar = bars[bars.length - 1];
-      const firstBar = bars[0];
-      const lineUp = lastBar && firstBar ? lastBar.c >= firstBar.c : up;
-      setPageTone(lineUp);
       setText("chart-kicker", `LIVE USD · DAILY · ATL → NOW · ${srcTag}`);
       setText("chart-title", `${asset.label} · ALL-TIME LOW TO NOW`);
     } else {
       candleSeries.applyOptions({ visible: false });
-      areaSeries.applyOptions({ visible: true });
-      const last = bars[bars.length - 1];
-      const lineUp = last && bottom > 0 ? last.c >= bottom : up;
-      const c = chartColors(lineUp);
-      setPageTone(lineUp);
       areaSeries.applyOptions({
+        visible: true,
         lineColor: c.lineColor,
         topColor: c.topColor,
         bottomColor: c.bottomColor,
@@ -730,18 +766,11 @@
     setText("pulse-label", `24H ${asset.label} PULSE`);
     setText("pulse-change", fmtPct(quote.change24h));
 
-    const dayUp = Number.isFinite(quote.change24h) ? quote.change24h >= 0 : up;
-    setTone($("performance-direction"), up);
-    setTone($("bottom-performance"), up);
-    setTone($("bottom-multiple"), up);
-    setTone($("pulse-change"), dayUp);
-    $("bottom-performance")?.closest(".card")?.classList.toggle("is-up", up);
-    $("bottom-performance")?.closest(".card")?.classList.toggle("is-down", !up);
-    $("pulse-change")?.closest(".pulse")?.classList.toggle("is-up", dayUp);
-    $("pulse-change")?.closest(".pulse")?.classList.toggle("is-down", !dayUp);
-
-    // Page tone is finalized in updateChart to match the drawn line / last candle
-    if (!days?.length) setPageTone(up);
+    setAssetTheme(asset.theme);
+    $("bottom-performance")?.closest(".card")?.classList.add("is-brand");
+    $("bottom-performance")?.closest(".card")?.classList.remove("is-up", "is-down");
+    $("pulse-change")?.closest(".pulse")?.classList.add("is-brand");
+    $("pulse-change")?.closest(".pulse")?.classList.remove("is-up", "is-down");
 
     const logo = $("brand-asset-logo");
     if (logo) logo.src = asset.logo;
@@ -911,9 +940,20 @@
         g1: "#1a3fd0",
         g2: "#2ec8ff",
         accent: "#9ef0ff",
-        up: "#3dff9a",
-        down: "#ff6b8a",
+        up: "#2ec8ff",
+        down: "#2ec8ff",
         glass: "rgba(8, 18, 64, 0.48)",
+      };
+    }
+    if (theme === "ehex") {
+      return {
+        g0: "#1a0533",
+        g1: "#4a148c",
+        g2: "#7b2cff",
+        accent: "#e0b3ff",
+        up: "#c77dff",
+        down: "#c77dff",
+        glass: "rgba(40, 10, 80, 0.5)",
       };
     }
     if (theme === "meme") {
@@ -922,8 +962,8 @@
         g1: "#0a6a78",
         g2: "#2fe0c0",
         accent: "#ffe566",
-        up: "#3dff9a",
-        down: "#ff6b8a",
+        up: "#2fe0c0",
+        down: "#2fe0c0",
         glass: "rgba(4, 28, 40, 0.5)",
       };
     }
@@ -932,8 +972,8 @@
       g1: "#c70035",
       g2: "#ff4d9a",
       accent: "#ffb3d0",
-      up: "#3dff9a",
-      down: "#ff6b8a",
+      up: "#ff5d8e",
+      down: "#ff5d8e",
       glass: "rgba(28, 0, 12, 0.5)",
     };
   }
@@ -1126,7 +1166,7 @@
 
     let title;
     if (mode === "today" && asset.theme === "meme") title = `${asset.label} 24H`;
-    else if (mode === "bottom" && asset.theme === "pls") title = up ? "PLS IS PULSING" : "PLS IS COOLING";
+    else if (mode === "bottom") title = up ? asset.shareTitleUp : asset.shareTitleDown;
     else if (mode === "today") title = up ? `${asset.label} IS UP` : `${asset.label} IS DOWN`;
     else title = up ? asset.shareTitleUp : asset.shareTitleDown;
 
