@@ -199,10 +199,10 @@
   }
 
   /**
-   * Full series + final scale first (invisible).
-   * Then wipe left→right so only visibility changes — not %, not scale.
+   * Full series + final scale first (line hidden).
+   * Wipe left→right on the plot pane only — %/scale already final.
    */
-  function revealLineLeftToRight() {
+  function revealLineLeftToRight(fromTime, toTime) {
     stopReveal();
     const gen = revealGen;
     const pane = plotPaneEl();
@@ -211,19 +211,38 @@
       return;
     }
 
+    // Pin first bar to the left edge / last bar to the right — no empty lead-in
+    if (fromTime != null && toTime != null && fromTime !== toTime) {
+      try {
+        chart.timeScale().setVisibleRange({ from: fromTime, to: toTime });
+      } catch (_) {
+        chart.timeScale().fitContent();
+      }
+    } else {
+      chart.timeScale().fitContent();
+    }
+
     revealActive = true;
     revealPane = pane;
     areaSeries.applyOptions({ lastValueVisible: false, priceLineVisible: false });
 
-    // Hide plot; axes on the left stay put
+    // Hide plot; left % scale stays visible
     pane.style.transition = "none";
     pane.style.clipPath = "inset(0 100% 0 0)";
     void pane.offsetWidth;
 
-    // Two frames so layout/scale settle before the wipe
+    // Two frames so range/layout settle before the wipe starts at the LEFT
     requestAnimationFrame(() => {
       requestAnimationFrame(() => {
         if (gen !== revealGen) return;
+        // Re-assert range right before wipe (LWC sometimes relaxes it)
+        if (fromTime != null && toTime != null && fromTime !== toTime) {
+          try {
+            chart.timeScale().setVisibleRange({ from: fromTime, to: toTime });
+          } catch (_) {
+            /* keep prior */
+          }
+        }
         pane.style.transition = `clip-path ${REVEAL_MS}ms linear`;
         pane.style.clipPath = "inset(0 0% 0 0)";
       });
@@ -650,6 +669,9 @@
         borderVisible: false,
         timeVisible: true,
         secondsVisible: false,
+        // First bar flush left / last flush right — wipe starts at the real left edge
+        fixLeftEdge: true,
+        fixRightEdge: true,
       },
       crosshair: {
         mode: window.LightweightCharts.CrosshairMode?.Normal ?? 0,
@@ -816,11 +838,18 @@
     });
     // Paint the full final chart first (scale + %), then wipe-reveal the line only
     areaSeries.setData(pctBars);
-    chart.timeScale().fitContent();
+    const t0 = pctBars[0].time;
+    const t1 = pctBars[pctBars.length - 1].time;
+    try {
+      if (t0 !== t1) chart.timeScale().setVisibleRange({ from: t0, to: t1 });
+      else chart.timeScale().fitContent();
+    } catch (_) {
+      chart.timeScale().fitContent();
+    }
 
     if (sig !== lastRevealSig) {
       lastRevealSig = sig;
-      revealLineLeftToRight();
+      revealLineLeftToRight(t0, t1);
     } else if (revealActive) {
       // mid-wipe refresh — do not interrupt
     } else {
