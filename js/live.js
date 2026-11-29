@@ -538,8 +538,10 @@
 
     ctx.font = "800 54px Sora, Manrope, sans-serif";
     ctx.fillText(title, 56, 220);
+    ctx.fillStyle = up ? "#3dff9a" : "#ffffff";
     ctx.font = "800 120px Sora, Manrope, sans-serif";
     ctx.fillText(fmtPct(value), 56, 340);
+    ctx.fillStyle = "#fff";
 
     const pillText =
       mode === "today"
