@@ -519,6 +519,67 @@ a {
   display: block;
 }
 
+.donate-panel {
+  padding: 18px;
+  border-radius: 18px;
+  background: linear-gradient(160deg, #2a0010, #120008);
+  border: 1px solid rgba(255, 255, 255, 0.16);
+  color: #fff;
+  max-width: 560px;
+  width: min(560px, calc(100vw - 24px));
+}
+.donate-panel h3 {
+  margin: 0 0 8px;
+  font: 700 18px/1.2 var(--font-display);
+}
+.donate-note {
+  margin: 0 0 14px;
+  color: var(--muted);
+  font-size: 13px;
+  line-height: 1.45;
+}
+.donate-note code {
+  font-size: 11px;
+  color: #ffb3c8;
+}
+.donate-lbl {
+  font-size: 11px;
+  font-weight: 800;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--muted);
+  margin-bottom: 8px;
+}
+.donate-row {
+  display: flex;
+  gap: 8px;
+  align-items: stretch;
+}
+.donate-addr {
+  flex: 1;
+  min-width: 0;
+  display: block;
+  padding: 10px 12px;
+  border-radius: 10px;
+  background: rgba(0, 0, 0, 0.4);
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  font: 600 12px/1.35 ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  word-break: break-all;
+}
+.donate-meta {
+  margin: 10px 0 14px;
+  font-size: 11px;
+  color: var(--faint);
+}
+.donate-panel .share-actions {
+  margin-top: 4px;
+}
+.donate-panel a.btn {
+  text-decoration: none;
+  display: inline-flex;
+  align-items: center;
+}
+
 @media (max-width: 980px) {
   .topbar {
     grid-template-columns: 1fr;

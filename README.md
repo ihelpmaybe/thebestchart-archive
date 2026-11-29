@@ -6,6 +6,7 @@ Clean responsive rebuild of the closed **thebestchart.com** dashboard with live 
 - **Price / 24h:** DexScreener pair API
 - **History chart:** GeckoTerminal daily OHLCV
 - **Share cards:** canvas PNG (Today / From bottom) — download or copy
+- **Tip jar:** signed `https://ihelpmaybe.github.io/donate.json` (Ed25519) → bunker fallback `0x64fB…F64d` (`js/donate.js`, same protocol as Pulse Sandbox)
 
 ## Run
 ```bash

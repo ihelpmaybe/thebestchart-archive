@@ -43,6 +43,7 @@
           <span class="label"><span id="asset-price-label">HEX</span> price ↗</span>
           <strong id="top-price">—</strong>
         </div>
+        <button class="btn" id="open-donate" type="button" title="Copy tip jar">♥ Tip</button>
         <button class="btn" id="quick-share" type="button">𝕏 Share</button>
       </div>
     </header>
@@ -150,6 +151,27 @@
     </div>
   </dialog>
 
+  <dialog class="dialog" id="donate-dialog">
+    <div class="donate-panel">
+      <h3>Say thanks</h3>
+      <p class="donate-note">
+        Free chart · no ads. Tips go to the project tip jar (PulseChain / Ethereum).
+        Resolved via signed <code>donate.json</code>, bunker fallback if that fails.
+      </p>
+      <div class="donate-lbl" id="donate-label">Tip jar (PLS / PulseChain)</div>
+      <div class="donate-row">
+        <code class="donate-addr" id="donate-address">0x64fB4919D9336a059cbD5F4428E319d0F232F64d</code>
+        <button class="btn" type="button" id="donate-copy">Copy</button>
+      </div>
+      <p class="donate-meta">Source: <span id="donate-source">…</span></p>
+      <div class="share-actions">
+        <a class="btn" id="donate-scan" href="https://scan.pulsechain.com/address/0x64fB4919D9336a059cbD5F4428E319d0F232F64d" target="_blank" rel="noopener">Explorer</a>
+        <button class="btn" type="button" id="close-donate">Close</button>
+      </div>
+    </div>
+  </dialog>
+
+  <script src="js/donate.js" defer></script>
   <script src="js/live.js" defer></script>
 </body>
 </html>
