@@ -964,6 +964,38 @@
     });
   }
 
+  function normalizeAssetKey(raw) {
+    if (!raw) return null;
+    const s = String(raw).trim().replace(/^#/, "");
+    if (ASSETS[s]) return s;
+    const lower = s.toLowerCase();
+    for (const k of Object.keys(ASSETS)) {
+      if (k.toLowerCase() === lower) return k;
+      if (ASSETS[k].symbol.toLowerCase() === lower) return k;
+      if (ASSETS[k].label.toLowerCase() === lower) return k;
+    }
+    return null;
+  }
+
+  /** Stay on the same asset across browser refresh — hash only, no navigation. */
+  function readAssetFromUrl() {
+    const hash = (location.hash || "").replace(/^#/, "").split(/[?&]/)[0];
+    const fromHash = normalizeAssetKey(hash);
+    if (fromHash) return fromHash;
+    try {
+      return normalizeAssetKey(new URLSearchParams(location.search).get("asset"));
+    } catch (_) {
+      return null;
+    }
+  }
+
+  function writeAssetToUrl(assetKey) {
+    if (!ASSETS[assetKey]) return;
+    const next = location.pathname + "#" + assetKey;
+    if (location.pathname + location.hash === next && !location.search) return;
+    history.replaceState(null, "", next);
+  }
+
   function apply(assetKey, payload) {
     const asset = ASSETS[assetKey];
     const { quote, days } = payload;
@@ -1091,6 +1123,7 @@
 
     current = assetKey;
     markTabs(assetKey);
+    writeAssetToUrl(assetKey);
     let cached = cache.get(assetKey);
     if (!cached) {
       const stored = loadStoredCandles(assetKey);
@@ -1573,6 +1606,10 @@
         if (key) refresh(key);
       });
     });
+    window.addEventListener("hashchange", () => {
+      const key = readAssetFromUrl();
+      if (key && key !== current) refresh(key);
+    });
     $("quick-share")?.addEventListener("click", () => openShare("today"));
     $("share-today")?.addEventListener("click", () => {
       shareMode = "today";
@@ -1604,7 +1641,7 @@
       }
       ensureChart();
       wire();
-      refresh("HEX");
+      refresh(readAssetFromUrl() || "HEX");
       timer = window.setInterval(() => refresh(current), REFRESH_MS);
     };
     start();
