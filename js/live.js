@@ -159,75 +159,8 @@
   let chart = null;
   let candleSeries = null;
   let areaSeries = null;
-  let drawRaf = 0;
-  let drawGen = 0;
-  let lastDrawSig = "";
-  let drawActive = false;
-
-  /** Wall-clock draw length — matches thebestchart.com feel. */
-  const DRAW_MS = 4000;
 
   const $ = (id) => document.getElementById(id);
-
-  function stopDrawAnim() {
-    drawGen += 1;
-    drawActive = false;
-    if (drawRaf) {
-      cancelAnimationFrame(drawRaf);
-      drawRaf = 0;
-    }
-  }
-
-  /**
-   * Smooth left→right draw over DRAW_MS.
-   * Fixed time window; points reveal linearly so a 4s draw is always ~4s.
-   */
-  function drawLineLeftToRight(points) {
-    if (!areaSeries || !chart || !points.length) return;
-    stopDrawAnim();
-    const gen = drawGen;
-    const n = points.length;
-    const from = points[0].time;
-    const to = points[n - 1].time;
-
-    areaSeries.applyOptions({ lastValueVisible: false, priceLineVisible: false });
-    try {
-      chart.timeScale().setVisibleRange({ from, to });
-    } catch (_) {
-      chart.timeScale().fitContent();
-    }
-
-    if (n === 1) {
-      areaSeries.setData(points);
-      areaSeries.applyOptions({ lastValueVisible: true, priceLineVisible: true });
-      return;
-    }
-
-    drawActive = true;
-    const t0 = performance.now();
-    let lastCount = 0;
-    areaSeries.setData(points.slice(0, 1));
-
-    function frame(now) {
-      if (gen !== drawGen) return;
-      // Linear in wall-clock time so 4s means 4s of visible drawing
-      const u = Math.min(1, (now - t0) / DRAW_MS);
-      const count = Math.max(1, Math.min(n, Math.ceil(u * n)));
-      if (count !== lastCount) {
-        lastCount = count;
-        areaSeries.setData(points.slice(0, count));
-      }
-      if (u < 1) {
-        drawRaf = requestAnimationFrame(frame);
-      } else {
-        areaSeries.setData(points);
-        areaSeries.applyOptions({ lastValueVisible: true, priceLineVisible: true });
-        drawRaf = 0;
-        drawActive = false;
-      }
-    }
-    drawRaf = requestAnimationFrame(frame);
-  }
 
   function sleep(ms) {
     return new Promise((r) => setTimeout(r, ms));
@@ -766,7 +699,6 @@
           : "DEX";
 
     if (!bars.length || !(bottom > 0)) {
-      stopDrawAnim();
       candleSeries.setData([]);
       areaSeries.setData([]);
       setText("chart-title", `${asset.label} · WAITING ON CANDLES`);
@@ -779,13 +711,12 @@
     if (typeof areaSeries.setMarkers === "function") areaSeries.setMarkers([]);
     if (typeof candleSeries.setMarkers === "function") candleSeries.setMarkers([]);
 
-    // % above lowest close — first bar is naturally ~0%, no fake pin
+    // % above lowest close — first bar is naturally ~0%
     const pctBars = bars.map((p) => ({
       time: p.t,
       value: ((p.c / bottom) - 1) * 100,
     }));
     const maxPct = Math.max(1, ...pctBars.map((p) => p.value));
-    const sig = `${asset.label}|${bars[0].t}|${bars[bars.length - 1].t}|${bars.length}|${bottom}`;
 
     candleSeries.applyOptions({ visible: false });
     areaSeries.applyOptions({
@@ -796,6 +727,8 @@
       crosshairMarkerBorderColor: c.marker,
       priceLineColor: c.lineColor,
       priceFormat: PCT_PRICE_FORMAT,
+      lastValueVisible: true,
+      priceLineVisible: true,
       autoscaleInfoProvider: () => ({
         priceRange: {
           minValue: 0,
@@ -803,23 +736,8 @@
         },
       }),
     });
-
-    if (sig !== lastDrawSig) {
-      lastDrawSig = sig;
-      drawLineLeftToRight(pctBars);
-    } else if (drawActive) {
-      // Dex refresh mid-draw used to kill the 4s wipe — leave it alone
-    } else {
-      areaSeries.setData(pctBars);
-      try {
-        chart.timeScale().setVisibleRange({
-          from: pctBars[0].time,
-          to: pctBars[pctBars.length - 1].time,
-        });
-      } catch (_) {
-        chart.timeScale().fitContent();
-      }
-    }
+    areaSeries.setData(pctBars);
+    chart.timeScale().fitContent();
 
     setText("chart-kicker", `FROM THE LOW · DAILY % · ${srcTag}`);
     setText("chart-title", `${asset.label} · FROM THE LOW`);
