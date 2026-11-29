@@ -6,23 +6,13 @@
   "use strict";
 
   const TARGET_MULTIPLE = 10000;
-  const OHLCV_DAY_LIMIT = 180;
-  const OHLCV_HOUR_LIMIT = 168; // 7d hourly
+  const OHLCV_DAY_PAGE = 1000; // Gecko page size
+  const OHLCV_DAY_PAGES = 6; // up to ~6000 daily bars ≈ ATL history
   const REFRESH_MS = 45_000;
   const CANDLE_TTL_MS = 5 * 60_000;
   const SITE = "ihelpmaybe.github.io";
   /** @type {"usd"|"bottom"} */
   let chartMode = "bottom";
-  /** @type {"24h"|"7d"|"30d"|"90d"|"max"} */
-  let chartTf = "7d";
-
-  const TIMEFRAMES = {
-    "24h": { source: "hour", count: 24, label: "24H" },
-    "7d": { source: "hour", count: 168, label: "7D" },
-    "30d": { source: "day", count: 30, label: "30D" },
-    "90d": { source: "day", count: 90, label: "90D" },
-    max: { source: "day", count: 9999, label: "MAX" },
-  };
 
   const ASSETS = {
     HEX: {
@@ -301,23 +291,16 @@
     return (series?.length || 0) >= 14;
   }
 
-  function isDenseHours(series) {
-    return (series?.length || 0) >= 24;
-  }
-
-  const LS_PREFIX = "tbc-candles-v3:";
+  const LS_PREFIX = "tbc-candles-v4:";
 
   function loadStoredCandles(assetKey) {
     try {
       const raw = localStorage.getItem(LS_PREFIX + assetKey);
       if (!raw) return null;
       const parsed = JSON.parse(raw);
-      if (!parsed || (!Array.isArray(parsed.days) && !Array.isArray(parsed.hours))) return null;
+      if (!parsed || !Array.isArray(parsed.days)) return null;
       if (!isRealCandleSource(parsed.candleSource)) return null;
-      // Reject thin stubs that look "real" but leave the chart empty of history
-      const dayN = Array.isArray(parsed.days) ? parsed.days.length : 0;
-      const hourN = Array.isArray(parsed.hours) ? parsed.hours.length : 0;
-      if (dayN < 14 && hourN < 24) {
+      if (!isDenseDays(parsed.days)) {
         localStorage.removeItem(LS_PREFIX + assetKey);
         return null;
       }
@@ -329,15 +312,12 @@
 
   function saveStoredCandles(assetKey, payload) {
     if (!payload || !isRealCandleSource(payload.candleSource)) return;
-    const dayN = payload.days?.length || 0;
-    const hourN = payload.hours?.length || 0;
-    if (dayN < 14 && hourN < 24) return;
+    if (!isDenseDays(payload.days)) return;
     try {
       localStorage.setItem(
         LS_PREFIX + assetKey,
         JSON.stringify({
           days: payload.days || [],
-          hours: payload.hours || [],
           bottom: payload.bottom,
           candleSource: payload.candleSource,
           candlesAt: payload.candlesAt || Date.now(),
@@ -377,8 +357,21 @@
     return mapPaprikaRows(rows);
   }
 
-  /** Gecko backup — one side, one try, short timeout. */
-  async function loadGeckoOhlcv(asset, timeframe, limit, priceUsd) {
+  /** One Gecko OHLCV page. Optional beforeTs (unix sec) walks older history. */
+  async function loadGeckoOhlcvPage(asset, side, limit, beforeTs) {
+    let url =
+      `https://api.geckoterminal.com/api/v2/networks/${asset.chain}/pools/` +
+      `${asset.pool}/ohlcv/day?aggregate=1&limit=${limit}` +
+      `&currency=usd&token=${encodeURIComponent(side)}`;
+    if (beforeTs) url += `&before_timestamp=${beforeTs}`;
+    const data = await fetchJson(url, { tries: 2, timeoutMs: 12000 });
+    const list = data?.data?.attributes?.ohlcv_list;
+    if (!Array.isArray(list) || !list.length) return [];
+    return mapOhlcv(list);
+  }
+
+  /** Daily history only — page back until empty / cap so the left edge is the ATL. */
+  async function loadGeckoDailyHistory(asset, priceUsd) {
     const preferred = asset.ohlcvSide || "base";
     const sides = asset.ohlcvSide
       ? [preferred]
@@ -386,78 +379,58 @@
 
     for (const side of sides) {
       try {
-        const url =
-          `https://api.geckoterminal.com/api/v2/networks/${asset.chain}/pools/` +
-          `${asset.pool}/ohlcv/${timeframe}?aggregate=1&limit=${limit}` +
-          `&currency=usd&token=${encodeURIComponent(side)}`;
-        const data = await fetchJson(url, { tries: 2, timeoutMs: 10000 });
-        const list = data?.data?.attributes?.ohlcv_list;
-        if (!Array.isArray(list) || !list.length) continue;
-        const series = mapOhlcv(list);
-        if (seriesMatchesQuote(series, priceUsd)) {
+        const byT = new Map();
+        let beforeTs = 0;
+        for (let page = 0; page < OHLCV_DAY_PAGES; page++) {
+          const chunk = await loadGeckoOhlcvPage(
+            asset,
+            side,
+            OHLCV_DAY_PAGE,
+            beforeTs || undefined
+          );
+          if (!chunk.length) break;
+          for (const bar of chunk) byT.set(bar.t, bar);
+          const oldest = Math.min(...chunk.map((p) => p.t));
+          if (!oldest || oldest === beforeTs) break;
+          beforeTs = oldest;
+          if (chunk.length < OHLCV_DAY_PAGE) break;
+        }
+        const series = [...byT.values()].sort((a, b) => a.t - b.t);
+        if (series.length && seriesMatchesQuote(series, priceUsd)) {
           asset.ohlcvSide = side;
           return series;
         }
       } catch (_) {
-        /* try next side / give up */
+        /* try next side */
       }
     }
     return [];
   }
 
-  /**
-   * Always pull day + hour so timeframes (24H/7D/…) can slice without another wait.
-   * Gecko first; Paprika only if gecko misses.
-   */
+  /** Daily candles only. Gecko first (paged); Paprika fallback if empty. */
   async function loadCandlesForMode(asset, priceUsd) {
     let source = "";
-    let days = await loadGeckoOhlcv(asset, "day", OHLCV_DAY_LIMIT, priceUsd);
-    let hours = await loadGeckoOhlcv(asset, "hour", OHLCV_HOUR_LIMIT, priceUsd);
-    if (days.length || hours.length) source = "gecko";
+    let days = await loadGeckoDailyHistory(asset, priceUsd);
+    if (days.length) source = "gecko";
 
-    if (!hours.length) {
-      try {
-        hours = await loadPaprikaOhlcv(asset, "1h", "-24h");
-        if (!(hours.length && seriesMatchesQuote(hours, priceUsd))) hours = [];
-        else if (!source) source = "paprika";
-      } catch (_) {
-        hours = [];
-      }
-    }
     if (!days.length) {
       try {
         days = await loadPaprikaOhlcv(asset, "24h", "-24h");
         if (!(days.length && seriesMatchesQuote(days, priceUsd))) days = [];
-        else if (!source) source = "paprika";
+        else source = "paprika";
       } catch (_) {
         days = [];
       }
     }
 
-    return { days, hours, source };
+    return { days, source };
   }
 
-  function sliceSeries(series, count) {
-    if (!series?.length) return [];
-    if (count >= series.length) return series.slice();
-    return series.slice(series.length - count);
-  }
-
-  function barsForTimeframe(payload) {
-    const tf = TIMEFRAMES[chartTf] || TIMEFRAMES["7d"];
-    const hours = payload.hours || [];
+  /** Full daily series — ATL on the left, now on the right. */
+  function chartBars(payload) {
     const days = payload.days || [];
-    if (tf.source === "hour" && isDenseHours(hours)) {
-      return { bars: sliceSeries(hours, tf.count), res: "hour", tf };
-    }
-    if (isDenseDays(days)) {
-      const count = tf.source === "hour" ? Math.max(2, Math.ceil(tf.count / 24)) : tf.count;
-      return { bars: sliceSeries(days, count), res: "day", tf };
-    }
-    if (isDenseHours(hours)) {
-      return { bars: sliceSeries(hours, tf.count), res: "hour", tf };
-    }
-    return { bars: [], res: "day", tf };
+    if (days.length) return days;
+    return [];
   }
 
   function clearUi(asset) {
@@ -467,13 +440,13 @@
     setText("performance-direction", asset.label);
     setText("bottom-performance", "—");
     setText("bottom-multiple", "—");
-    setText("performance-context", `SINCE THE ${asset.label} CHART LOW`);
+    setText("performance-context", `SINCE THE ${asset.label} ALL-TIME LOW`);
     setText("cycle-title", `${asset.label} CYCLE PROGRESS`);
     setText("pulse-label", `24H ${asset.label} PULSE`);
     setText("pulse-change", "—");
     setText("cycle-progress-percent", "—");
     setText("chart-title", `${asset.label} · LOADING`);
-    setText("chart-kicker", "LOADING LIVE FEED");
+    setText("chart-kicker", "LOADING DAILY HISTORY");
     const proof = $("chart-proof");
     if (proof) proof.textContent = "Loading candles…";
     const fill = $("cycle-fill");
@@ -632,12 +605,6 @@
   function syncModeButtons() {
     $("mode-usd")?.setAttribute("aria-pressed", chartMode === "usd" ? "true" : "false");
     $("mode-bottom")?.setAttribute("aria-pressed", chartMode === "bottom" ? "true" : "false");
-    document.querySelectorAll(".tf-tabs .btn.tf").forEach((btn) => {
-      btn.setAttribute(
-        "aria-pressed",
-        btn.getAttribute("data-tf") === chartTf ? "true" : "false"
-      );
-    });
   }
 
   function updateChart(payload, up) {
@@ -645,7 +612,13 @@
     if (!candleSeries || !areaSeries) return;
 
     const { bottom, quote, asset } = payload;
-    const { bars, res, tf } = barsForTimeframe(payload);
+    const bars = chartBars(payload);
+    const srcTag =
+      payload.candleSource === "paprika"
+        ? "PAPRIKA"
+        : payload.candleSource === "gecko"
+          ? "GECKO"
+          : "DEX";
 
     if (!bars.length) {
       candleSeries.setData([]);
@@ -670,12 +643,8 @@
       const firstBar = bars[0];
       const lineUp = lastBar && firstBar ? lastBar.c >= firstBar.c : up;
       setPageTone(lineUp);
-      setText(
-        "chart-kicker",
-        `LIVE USD · ${tf.label} · ${res === "hour" ? "HOURLY" : "DAILY"} · ` +
-          (payload.candleSource === "paprika" ? "DEXPAPRIKA" : payload.candleSource === "gecko" ? "GECKO" : "DEX")
-      );
-      setText("chart-title", `${asset.label} · USD · ${tf.label}`);
+      setText("chart-kicker", `LIVE USD · DAILY · ATL → NOW · ${srcTag}`);
+      setText("chart-title", `${asset.label} · ALL-TIME LOW TO NOW`);
     } else {
       candleSeries.applyOptions({ visible: false });
       areaSeries.applyOptions({ visible: true });
@@ -696,16 +665,8 @@
           value: ((p.c / bottom) - 1) * 100,
         }))
       );
-      setText(
-        "chart-kicker",
-        `FROM CHART LOW · ${tf.label}` +
-          (payload.candleSource === "paprika"
-            ? " · DEXPAPRIKA"
-            : payload.candleSource === "gecko"
-              ? " · GECKO"
-              : " · DEX")
-      );
-      setText("chart-title", `${asset.label} · BOTTOM · ${tf.label}`);
+      setText("chart-kicker", `FROM ALL-TIME LOW · DAILY · ${srcTag}`);
+      setText("chart-title", `${asset.label} · ALL-TIME LOW TO NOW`);
     }
 
     chart.timeScale().fitContent();
@@ -715,7 +676,7 @@
     const proof = $("chart-proof");
     if (proof) {
       proof.innerHTML =
-        `${bars.length} ${res} bars · ${tf.label} · last ${fmtPrice(last?.c)} @ ${when} · ` +
+        `${bars.length} daily bars · ATL → now · last ${fmtPrice(last?.c)} @ ${when} · ` +
         `Dex spot ${fmtPrice(quote.priceUsd)} · ` +
         `<a href="${quote.url || asset.dexUrl}" target="_blank" rel="noopener noreferrer">verify on DexScreener</a>`;
     }
@@ -747,11 +708,10 @@
 
   function apply(assetKey, payload) {
     const asset = ASSETS[assetKey];
-    const { quote, days, hours } = payload;
+    const { quote, days } = payload;
     if (!quote || !Number.isFinite(quote.priceUsd) || quote.priceUsd <= 0) return;
-    const { bars } = barsForTimeframe(payload);
-    const series = bars.length ? bars : days?.length ? days : hours;
-    const bottom = resolveBottom(asset, series);
+    const series = chartBars(payload);
+    const bottom = resolveBottom(asset, series.length ? series : days);
     if (!Number.isFinite(bottom) || bottom <= 0) return;
     payload = { ...payload, bottom };
     const price = quote.priceUsd;
@@ -765,7 +725,7 @@
     setText("performance-direction", up ? asset.upCopy : asset.downCopy);
     setText("bottom-performance", fmtPct(perfPct));
     setText("bottom-multiple", fmtMult(multiple));
-    setText("performance-context", `SINCE THE ${asset.label} CHART LOW`);
+    setText("performance-context", `SINCE THE ${asset.label} ALL-TIME LOW`);
     setText("cycle-title", `${asset.label} CYCLE PROGRESS`);
     setText("pulse-label", `24H ${asset.label} PULSE`);
     setText("pulse-change", fmtPct(quote.change24h));
@@ -781,7 +741,7 @@
     $("pulse-change")?.closest(".pulse")?.classList.toggle("is-down", !dayUp);
 
     // Page tone is finalized in updateChart to match the drawn line / last candle
-    if (!hours?.length && !days?.length) setPageTone(up);
+    if (!days?.length) setPageTone(up);
 
     const logo = $("brand-asset-logo");
     if (logo) logo.src = asset.logo;
@@ -813,20 +773,16 @@
     const prev = cache.get(assetKey);
     const spark = sparkFromDex(quote);
     const hasRealDays = !!(isRealCandleSource(prev?.candleSource) && isDenseDays(prev.days));
-    const hasRealHours = !!(isRealCandleSource(prev?.candleSource) && isDenseHours(prev.hours));
     const days = hasRealDays ? prev.days : spark;
-    const hours = hasRealHours ? prev.hours : [];
-    const bottomSeries = hasRealDays ? days : hasRealHours ? hours : spark;
     const bottom =
-      resolveBottom(asset, bottomSeries) ||
+      resolveBottom(asset, days) ||
       (spark.length ? Math.min(...spark.map((p) => p.c)) : quote.priceUsd);
     const payload = {
       quote,
       days,
-      hours,
       bottom,
       at: Date.now(),
-      candleSource: hasRealDays || hasRealHours ? prev.candleSource : "dex-spark",
+      candleSource: hasRealDays ? prev.candleSource : "dex-spark",
       candlesAt: prev?.candlesAt || 0,
     };
     cache.set(assetKey, payload);
@@ -843,8 +799,7 @@
       isRealCandleSource(prev?.candleSource) &&
       prev.candlesAt &&
       Date.now() - prev.candlesAt < CANDLE_TTL_MS &&
-      isDenseDays(prev.days) &&
-      isDenseHours(prev.hours)
+      isDenseDays(prev.days)
     ) {
       return;
     }
@@ -853,14 +808,18 @@
     try {
       const got = await loadCandlesForMode(asset, quote.priceUsd);
       if (current !== assetKey) return;
-      if (!got.days.length && !got.hours.length) return;
+      if (!got.days.length) return;
 
-      const seriesForBottom = got.days.length ? got.days : got.hours;
-      const bottom = resolveBottom(asset, seriesForBottom);
+      const days =
+        got.days.length >= (prev?.days?.length || 0)
+          ? got.days
+          : isDenseDays(prev?.days)
+            ? prev.days
+            : got.days;
+      const bottom = resolveBottom(asset, days);
       const payload = {
         quote,
-        days: got.days.length ? got.days : isDenseDays(prev?.days) ? prev.days : [],
-        hours: got.hours.length ? got.hours : isDenseHours(prev?.hours) ? prev.hours : [],
+        days,
         bottom,
         at: Date.now(),
         candlesAt: Date.now(),
@@ -887,16 +846,12 @@
       if (stored) {
         cached = {
           quote: {
-            priceUsd:
-              stored.days?.[stored.days.length - 1]?.c ||
-              stored.hours?.[stored.hours.length - 1]?.c ||
-              0,
+            priceUsd: stored.days?.[stored.days.length - 1]?.c || 0,
             change24h: NaN,
             url: asset.dexUrl,
             source: "cache",
           },
           days: stored.days || [],
-          hours: stored.hours || [],
           bottom: stored.bottom,
           at: stored.candlesAt || Date.now(),
           candlesAt: stored.candlesAt || 0,
@@ -1212,12 +1167,12 @@
     roundRect(ctx, panelX, panelY, panelW, panelH, 24);
     ctx.stroke();
 
-    const hourBars = (payload.hours || []).slice(-48);
-    const dayBars = (payload.days || []).slice(-60);
-    if (mode === "today" && hourBars.length > 4) {
-      drawMiniCandles(ctx, hourBars, panelX + 24, panelY + 18, panelW - 48, panelH - 36, c.up, c.down);
+    const dayBars = payload.days || [];
+    const recent = dayBars.slice(-60);
+    if (mode === "today" && recent.length > 4) {
+      drawMiniCandles(ctx, recent.slice(-14), panelX + 24, panelY + 18, panelW - 48, panelH - 36, c.up, c.down);
     } else {
-      const sparkSrc = (dayBars.length ? dayBars : hourBars).map((p) => p.c);
+      const sparkSrc = (recent.length ? recent : dayBars).map((p) => p.c);
       drawAreaSpark(ctx, sparkSrc, panelX + 24, panelY + 18, panelW - 48, panelH - 36, tone);
     }
 
@@ -1317,14 +1272,6 @@
     $("mode-bottom")?.addEventListener("click", () => {
       chartMode = "bottom";
       redraw();
-    });
-    document.querySelectorAll(".tf-tabs .btn.tf").forEach((btn) => {
-      btn.addEventListener("click", () => {
-        const tf = btn.getAttribute("data-tf");
-        if (!tf || !TIMEFRAMES[tf]) return;
-        chartTf = tf;
-        redraw();
-      });
     });
     $("quick-share")?.addEventListener("click", () => openShare("today"));
     $("share-today")?.addEventListener("click", () => {
