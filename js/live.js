@@ -235,6 +235,21 @@
     return sign + n.toFixed(digits) + "%";
   }
 
+  /** Axis / crosshair — short % ticks, no 0.00000000 junk. */
+  function fmtAxisPct(n) {
+    if (!Number.isFinite(n)) return "";
+    if (Math.abs(n) < 0.5) return "0%";
+    const sign = n > 0 ? "+" : n < 0 ? "" : "";
+    const rounded = Math.round(n);
+    return (rounded > 0 ? "+" : "") + rounded + "%";
+  }
+
+  const PCT_PRICE_FORMAT = {
+    type: "custom",
+    formatter: fmtAxisPct,
+    minMove: 1,
+  };
+
   function fmtMult(n) {
     if (!Number.isFinite(n) || n <= 0) return "—";
     if (n >= 100) return n.toFixed(0) + "x";
@@ -593,15 +608,17 @@
         fontFamily: "Manrope, system-ui, sans-serif",
         fontSize: 12,
       },
+      localization: {
+        priceFormatter: fmtAxisPct,
+      },
       grid: {
         vertLines: { color: "rgba(255,255,255,0.06)" },
         horzLines: { color: "rgba(255,255,255,0.08)" },
       },
-      // Original thebestchart put % on the LEFT
+      // % scale on the LEFT
       leftPriceScale: {
         visible: true,
         borderVisible: false,
-        // Keep 0% / THE BOTTOM near the visual floor
         scaleMargins: { top: 0.1, bottom: 0.02 },
       },
       rightPriceScale: {
@@ -622,6 +639,7 @@
       handleScale: { axisPressedMouseMove: true, mouseWheel: true, pinch: true },
     });
 
+    // Parked off-scale — must not share left % scale (precision:8 was poisoning ticks)
     candleSeries = addSeriesCompat("candlestick", {
       upColor: "#3dff9a",
       downColor: "#ff4d6d",
@@ -629,8 +647,9 @@
       borderDownColor: "#ff4d6d",
       wickUpColor: "#3dff9a",
       wickDownColor: "#ff4d6d",
-      priceScaleId: "left",
-      priceFormat: { type: "price", precision: 8, minMove: 0.00000001 },
+      priceScaleId: "unused",
+      visible: false,
+      priceFormat: PCT_PRICE_FORMAT,
     });
 
     areaSeries = addSeriesCompat("area", {
@@ -641,13 +660,8 @@
       priceLineVisible: true,
       lastValueVisible: true,
       priceScaleId: "left",
-      priceFormat: {
-        type: "custom",
-        formatter: (v) => fmtPct(v, 0),
-        minMove: 0.01,
-      },
+      priceFormat: PCT_PRICE_FORMAT,
     });
-    candleSeries.applyOptions({ visible: false });
 
     const ro = new ResizeObserver(() => {
       if (!chart || !host) return;
@@ -769,11 +783,7 @@
       bottomColor: c.bottomColor,
       crosshairMarkerBorderColor: c.marker,
       priceLineColor: c.lineColor,
-      priceFormat: {
-        type: "custom",
-        formatter: (v) => fmtPct(v, 0),
-        minMove: 0.01,
-      },
+      priceFormat: PCT_PRICE_FORMAT,
       autoscaleInfoProvider: () => ({
         priceRange: {
           minValue: 0,
