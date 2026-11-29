@@ -775,11 +775,11 @@
     }
     if (theme === "pdai") {
       return {
-        lineColor: "#f0c14b",
-        topColor: "rgba(240, 193, 75, 0.45)",
-        bottomColor: "rgba(180, 130, 20, 0.03)",
-        marker: "#ffe9a0",
-        meta: "#5a4208",
+        lineColor: "#ffe14a",
+        topColor: "rgba(255, 225, 74, 0.5)",
+        bottomColor: "rgba(139, 90, 20, 0.08)",
+        marker: "#fff6a8",
+        meta: "#6b3e14",
       };
     }
     if (theme === "pcock") {
@@ -1199,13 +1199,13 @@
     }
     if (theme === "pdai") {
       return {
-        g0: "#1a1404",
-        g1: "#8a6a18",
-        g2: "#f0c14b",
-        accent: "#ffe9a0",
-        up: "#f0c14b",
-        down: "#f0c14b",
-        glass: "rgba(40, 30, 8, 0.5)",
+        g0: "#2a1608",
+        g1: "#6b3e14",
+        g2: "#ffe14a",
+        accent: "#fff6a8",
+        up: "#ffe14a",
+        down: "#ffe14a",
+        glass: "rgba(42, 24, 10, 0.55)",
       };
     }
     if (theme === "pcock") {
