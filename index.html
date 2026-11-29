@@ -8,23 +8,31 @@
   <meta name="theme-color" content="#c70024">
   <meta name="referrer" content="no-referrer">
   <meta name="robots" content="index,follow">
-  <link rel="icon" type="image/png" href="assets/tbc-app-icon-192.png">
-  <link rel="apple-touch-icon" href="assets/tbc-app-icon-192.png">
+  <link rel="icon" type="image/webp" href="assets/hex-3d-token-v5.webp">
+  <link rel="apple-touch-icon" href="assets/hex-3d-token-v5.webp">
   <link rel="stylesheet" href="css/app.css">
 </head>
 <body>
   <div class="app">
-    <p class="status" id="status" data-state="loading">Connecting live feeds…</p>
+    <p class="status sr-only" id="status" data-state="loading" aria-live="polite">Connecting live feeds…</p>
 
-    <header class="topbar">
+    <header class="masthead">
       <div class="brand">
-        <img id="brand-asset-logo" src="assets/hex-3d-token-v5.webp" width="52" height="52" alt="">
+        <img id="brand-asset-logo" src="assets/hex-3d-token-v5.webp" width="56" height="56" alt="">
         <div>
-          <h1>ihelpmaybe.github.io</h1>
+          <h1><a href="https://ihelpmaybe.github.io/" target="_blank" rel="noopener noreferrer">ihelpmaybe.github.io</a></h1>
           <div class="sub" id="brand-subtitle">HEX · FROM THE BOTTOM</div>
         </div>
       </div>
+      <div class="price-box">
+        <div class="meta">
+          <span class="label"><span id="asset-price-label">HEX</span> price ↗</span>
+          <strong id="top-price">—</strong>
+        </div>
+      </div>
+    </header>
 
+    <nav class="tabs-bar" aria-label="Asset and share">
       <div class="tabs" role="tablist" aria-label="Choose chart asset">
         <div class="tab-group">
           <span class="lbl">CORE</span>
@@ -39,15 +47,8 @@
           <button class="tab" role="tab" data-asset="pCOCK" aria-selected="false">pCOCK</button>
         </div>
       </div>
-
-      <div class="price-box">
-        <div class="meta">
-          <span class="label"><span id="asset-price-label">HEX</span> price ↗</span>
-          <strong id="top-price">—</strong>
-        </div>
-        <button class="btn" id="quick-share" type="button">𝕏 Share</button>
-      </div>
-    </header>
+      <button class="btn share-btn" id="quick-share" type="button">𝕏 Share</button>
+    </nav>
 
     <section class="stats">
       <article class="card">
@@ -94,13 +95,13 @@
     <section class="card chart-card">
       <div class="chart-head">
         <div>
-          <div class="label" id="chart-kicker">LIVE USD · GECKOTERMINAL</div>
-          <h2 id="chart-title">HEX · USD PRICE</h2>
+          <div class="label" id="chart-kicker">FROM MEASURED BOTTOM · DAILY</div>
+          <h2 id="chart-title">HEX · BOTTOM TO NOW</h2>
         </div>
         <div class="chart-tools">
           <div class="mode-tabs" role="group" aria-label="Chart mode">
-            <button type="button" class="btn mode" id="mode-usd" aria-pressed="true">USD price</button>
-            <button type="button" class="btn mode" id="mode-bottom" aria-pressed="false">From bottom %</button>
+            <button type="button" class="btn mode" id="mode-bottom" aria-pressed="true">From bottom %</button>
+            <button type="button" class="btn mode" id="mode-usd" aria-pressed="false">USD price</button>
           </div>
           <div class="pulse">
             <div class="label" id="pulse-label">24H HEX PULSE</div>
@@ -108,23 +109,21 @@
           </div>
         </div>
       </div>
-      <div class="chart-wrap" id="chart-host" role="img" aria-label="Live USD price chart"></div>
+      <div class="chart-wrap" id="chart-host" role="img" aria-label="From-the-bottom performance chart"></div>
       <p class="chart-proof" id="chart-proof">Waiting for market data…</p>
     </section>
 
     <footer class="site-foot">
-      <div class="foot-brand">
-        <strong>ihelpmaybe.github.io</strong>
-        <span>Public market reads only · no accounts · no analytics · nothing stored about you</span>
-      </div>
+      <p class="foot-tagline">No ads. No tracking. Just tips.</p>
       <div class="foot-donate">
-        <div class="donate-lbl" id="donate-label">Tip jar (PLS / PulseChain)</div>
         <div class="donate-row">
           <code class="donate-addr" id="donate-address">0x64fB4919D9336a059cbD5F4428E319d0F232F64d</code>
           <button class="btn" type="button" id="donate-copy">Copy</button>
-          <a class="btn" id="donate-scan" href="https://scan.pulsechain.com/address/0x64fB4919D9336a059cbD5F4428E319d0F232F64d" target="_blank" rel="noopener noreferrer">Explorer</a>
         </div>
-        <p class="donate-meta">Source: <span id="donate-source">…</span></p>
+        <p class="donate-meta">
+          <span id="donate-label">Donate (PLS / PulseChain)</span>
+          · <span id="donate-source">…</span>
+        </p>
       </div>
     </footer>
   </div>

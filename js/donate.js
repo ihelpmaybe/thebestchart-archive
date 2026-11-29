@@ -106,7 +106,6 @@
     const label = document.getElementById("donate-label");
     const addr = document.getElementById("donate-address");
     const src = document.getElementById("donate-source");
-    const scan = document.getElementById("donate-scan");
     if (label) label.textContent = current.label;
     if (addr) {
       addr.textContent = current.address;
@@ -116,7 +115,6 @@
       src.textContent =
         current.source === "remote" ? "signed donate.json" : "bunker fallback";
     }
-    if (scan) scan.href = "https://scan.pulsechain.com/address/" + current.address;
   }
 
   async function copyDonate() {

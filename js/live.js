@@ -1,17 +1,18 @@
 /**
- * Live from-the-bottom chart — DexScreener + GeckoTerminal + Lightweight Charts.
+ * Live from-the-bottom chart — DexScreener primary, GeckoTerminal candle backup.
  * No analytics. No wallets collected. Public market GETs only.
  */
 (() => {
   "use strict";
 
   const TARGET_MULTIPLE = 10000;
-  const OHLCV_DAY_LIMIT = 180;
-  const OHLCV_HOUR_LIMIT = 168; // 7d hourly — denser, looks like a real chart
-  const REFRESH_MS = 60_000;
+  const OHLCV_DAY_LIMIT = 120;
+  const OHLCV_HOUR_LIMIT = 72;
+  const REFRESH_MS = 45_000;
+  const CANDLE_TTL_MS = 5 * 60_000;
   const SITE = "ihelpmaybe.github.io";
   /** @type {"usd"|"bottom"} */
-  let chartMode = "usd";
+  let chartMode = "bottom";
 
   const ASSETS = {
     HEX: {
@@ -38,6 +39,8 @@
       token: "0xa1077a294dde1b09bb078844df40758a5d0f9a27",
       pool: "0xe56043671df55de5cdf8459710433c10324de0ae",
       chain: "pulsechain",
+      // Gecko treats DAI as pool base on this pair — WPLS is quote
+      ohlcvSide: "quote",
       upCopy: "PLS IS PULSING",
       downCopy: "PLS IS COOLING",
       shareTitleUp: "PLS IS PULSING",
@@ -92,7 +95,7 @@
       shareTitleDown: "pDAI 24H",
       tagline: "FROM THE BOTTOM",
       theme: "meme",
-      logo: "assets/tbc-app-icon-512.png",
+      logo: "assets/hex-3d-token-v5.webp",
       dexUrl: "https://dexscreener.com/pulsechain/0x25687d10560849173d3bcce0f67ec930517f35d4",
     },
     pCOCK: {
@@ -108,7 +111,7 @@
       shareTitleDown: "pCOCK 24H",
       tagline: "FROM THE BOTTOM",
       theme: "meme",
-      logo: "assets/tbc-app-icon-512.png",
+      logo: "assets/hex-3d-token-v5.webp",
       dexUrl: "https://dexscreener.com/pulsechain/0xe8b0d62468802924662a21c8c666a2fec97affe6",
     },
   };
@@ -116,16 +119,23 @@
   let current = "HEX";
   let timer = 0;
   let shareMode = "today";
+  let loadGen = 0;
   /** @type {Map<string, any>} */
   const cache = new Map();
   /** @type {Map<string, HTMLImageElement>} */
   const imgCache = new Map();
+  /** @type {Set<string>} */
+  const candleInflight = new Set();
 
   let chart = null;
   let candleSeries = null;
   let areaSeries = null;
 
   const $ = (id) => document.getElementById(id);
+
+  function sleep(ms) {
+    return new Promise((r) => setTimeout(r, ms));
+  }
 
   function fmtPrice(n) {
     if (!Number.isFinite(n) || n <= 0) return "—";
@@ -160,27 +170,77 @@
     if (el) el.textContent = text;
   }
 
-  async function fetchJson(url) {
-    const res = await fetch(url, {
-      cache: "no-store",
-      credentials: "omit",
-      referrerPolicy: "no-referrer",
-    });
-    if (!res.ok) throw new Error(res.status + " " + url);
-    return res.json();
+  async function fetchJson(url, { tries = 2, timeoutMs = 8000 } = {}) {
+    let lastErr;
+    for (let i = 0; i < tries; i++) {
+      const ctrl = new AbortController();
+      const timer = window.setTimeout(() => ctrl.abort(), timeoutMs);
+      try {
+        const res = await fetch(url, {
+          cache: "no-store",
+          credentials: "omit",
+          referrerPolicy: "no-referrer",
+          signal: ctrl.signal,
+        });
+        if (res.status === 429 || res.status === 503) {
+          lastErr = new Error(res.status + " rate limit");
+          await sleep(500 + i * 600);
+          continue;
+        }
+        if (!res.ok) throw new Error(res.status + " " + url);
+        return await res.json();
+      } catch (err) {
+        lastErr = err;
+        if (i < tries - 1) await sleep(250 + i * 400);
+      } finally {
+        window.clearTimeout(timer);
+      }
+    }
+    throw lastErr || new Error("fetch failed");
   }
 
   async function loadQuote(asset) {
     const data = await fetchJson(
-      `https://api.dexscreener.com/latest/dex/pairs/${asset.chain}/${asset.pool}`
+      `https://api.dexscreener.com/latest/dex/pairs/${asset.chain}/${asset.pool}`,
+      { tries: 2, timeoutMs: 6000 }
     );
     const pair = data.pair || (data.pairs && data.pairs[0]);
     if (!pair) throw new Error("no pair for " + asset.symbol);
+    const pc = pair.priceChange || {};
     return {
       priceUsd: Number(pair.priceUsd),
-      change24h: Number(pair.priceChange?.h24),
+      change5m: Number(pc.m5),
+      change1h: Number(pc.h1),
+      change6h: Number(pc.h6),
+      change24h: Number(pc.h24),
       url: pair.url || asset.dexUrl,
+      source: "dexscreener",
     };
+  }
+
+  /** Coarse path from Dex % windows — instant chart, no Gecko wait. */
+  function sparkFromDex(quote) {
+    const p = quote.priceUsd;
+    if (!Number.isFinite(p) || p <= 0) return [];
+    const now = Math.floor(Date.now() / 1000);
+    const steps = [
+      { ago: 86_400, ch: quote.change24h },
+      { ago: 21_600, ch: quote.change6h },
+      { ago: 3_600, ch: quote.change1h },
+      { ago: 300, ch: quote.change5m },
+      { ago: 0, ch: 0 },
+    ];
+    const out = [];
+    for (const s of steps) {
+      let c = p;
+      if (s.ago > 0) {
+        if (!Number.isFinite(s.ch)) continue;
+        c = p / (1 + s.ch / 100);
+      }
+      if (!Number.isFinite(c) || c <= 0) continue;
+      out.push({ t: now - s.ago, o: c, h: c, l: c, c, v: 0 });
+    }
+    return out;
   }
 
   function mapOhlcv(list) {
@@ -197,16 +257,197 @@
       .reverse();
   }
 
-  async function loadOhlcv(asset, timeframe, limit) {
-    const url =
-      `https://api.geckoterminal.com/api/v2/networks/${asset.chain}/pools/` +
-      `${asset.pool}/ohlcv/${timeframe}?aggregate=1&limit=${limit}`;
-    const data = await fetchJson(url);
-    const list = data?.data?.attributes?.ohlcv_list;
-    if (!Array.isArray(list) || !list.length) {
-      throw new Error("no ohlcv for " + asset.symbol + " " + timeframe);
+  function seriesMatchesQuote(series, priceUsd) {
+    if (!series?.length || !Number.isFinite(priceUsd) || priceUsd <= 0) return false;
+    const last = series[series.length - 1].c;
+    if (!Number.isFinite(last) || last <= 0) return false;
+    const ratio = last / priceUsd;
+    return ratio > 0.75 && ratio < 1.3;
+  }
+
+  function isRealCandleSource(src) {
+    return src === "paprika" || src === "gecko";
+  }
+
+  const LS_PREFIX = "tbc-candles-v1:";
+
+  function loadStoredCandles(assetKey) {
+    try {
+      const raw = localStorage.getItem(LS_PREFIX + assetKey);
+      if (!raw) return null;
+      const parsed = JSON.parse(raw);
+      if (!parsed || !Array.isArray(parsed.days) && !Array.isArray(parsed.hours)) return null;
+      if (!isRealCandleSource(parsed.candleSource)) return null;
+      return parsed;
+    } catch {
+      return null;
     }
-    return mapOhlcv(list);
+  }
+
+  function saveStoredCandles(assetKey, payload) {
+    if (!payload || !isRealCandleSource(payload.candleSource)) return;
+    try {
+      localStorage.setItem(
+        LS_PREFIX + assetKey,
+        JSON.stringify({
+          days: payload.days || [],
+          hours: payload.hours || [],
+          bottom: payload.bottom,
+          candleSource: payload.candleSource,
+          candlesAt: payload.candlesAt || Date.now(),
+        })
+      );
+    } catch {
+      /* quota / private mode */
+    }
+  }
+
+  function mapPaprikaRows(rows) {
+    if (!Array.isArray(rows)) return [];
+    return rows
+      .map((row) => {
+        const tOpen = row.time_open || row.timeOpen || row.timestamp;
+        const t = typeof tOpen === "number" ? tOpen : Math.floor(Date.parse(tOpen) / 1000);
+        return {
+          t,
+          o: Number(row.open),
+          h: Number(row.high),
+          l: Number(row.low),
+          c: Number(row.close),
+          v: Number(row.volume || 0),
+        };
+      })
+      .filter((p) => Number.isFinite(p.t) && Number.isFinite(p.c) && p.c > 0)
+      .sort((a, b) => a.t - b.t);
+  }
+
+  /** DexPaprika first (keyless). Falls through on 402/403/empty. */
+  async function loadPaprikaOhlcv(asset, interval, start) {
+    const url =
+      `https://api.dexpaprika.com/networks/${asset.chain}/pools/${asset.pool}/ohlcv` +
+      `?start=${encodeURIComponent(start)}&interval=${encodeURIComponent(interval)}`;
+    const data = await fetchJson(url, { tries: 1, timeoutMs: 5000 });
+    const rows = Array.isArray(data) ? data : data?.data || data?.ohlcv || [];
+    return mapPaprikaRows(rows);
+  }
+
+  /** Gecko backup — one side, one try, short timeout. */
+  async function loadGeckoOhlcv(asset, timeframe, limit, priceUsd) {
+    const preferred = asset.ohlcvSide || "base";
+    const sides = asset.ohlcvSide
+      ? [preferred]
+      : [preferred, preferred === "base" ? "quote" : "base"];
+
+    for (const side of sides) {
+      try {
+        const url =
+          `https://api.geckoterminal.com/api/v2/networks/${asset.chain}/pools/` +
+          `${asset.pool}/ohlcv/${timeframe}?aggregate=1&limit=${limit}` +
+          `&currency=usd&token=${encodeURIComponent(side)}`;
+        const data = await fetchJson(url, { tries: 1, timeoutMs: 4500 });
+        const list = data?.data?.attributes?.ohlcv_list;
+        if (!Array.isArray(list) || !list.length) continue;
+        const series = mapOhlcv(list);
+        if (seriesMatchesQuote(series, priceUsd)) {
+          asset.ohlcvSide = side;
+          return series;
+        }
+      } catch (_) {
+        /* try next side / give up */
+      }
+    }
+    return [];
+  }
+
+  /**
+   * Candles: DexPaprika → Gecko. Day history needs depth; paprika free is shallow,
+   * so short paprika series still falls through to gecko.
+   */
+  async function loadCandlesForMode(asset, priceUsd, wantHours) {
+    let source = "";
+    let days = [];
+    let hours = [];
+
+    try {
+      if (wantHours) {
+        hours = await loadPaprikaOhlcv(asset, "1h", "-24h");
+        if (hours.length && seriesMatchesQuote(hours, priceUsd)) source = "paprika";
+        else hours = [];
+      } else {
+        // Prefer longer window; free tier may clip or 402
+        days = await loadPaprikaOhlcv(asset, "24h", "-120d");
+        if (days.length < 14) days = await loadPaprikaOhlcv(asset, "24h", "-24h");
+        if (days.length && seriesMatchesQuote(days, priceUsd) && days.length >= 14) {
+          source = "paprika";
+        } else if (days.length && seriesMatchesQuote(days, priceUsd)) {
+          // Keep shallow paprika only if gecko fails later
+          source = "paprika-shallow";
+        } else {
+          days = [];
+        }
+      }
+    } catch (_) {
+      days = [];
+      hours = [];
+      source = "";
+    }
+
+    if (wantHours && (!hours.length || source !== "paprika")) {
+      hours = await loadGeckoOhlcv(asset, "hour", OHLCV_HOUR_LIMIT, priceUsd);
+      if (hours.length) source = "gecko";
+    }
+    if (!wantHours && (source !== "paprika" || days.length < 14)) {
+      const geckoDays = await loadGeckoOhlcv(asset, "day", OHLCV_DAY_LIMIT, priceUsd);
+      if (geckoDays.length) {
+        days = geckoDays;
+        source = "gecko";
+      } else if (source === "paprika-shallow" && days.length) {
+        source = "paprika";
+      }
+    }
+
+    if (wantHours && !days.length) {
+      const geckoDays = await loadGeckoOhlcv(asset, "day", OHLCV_DAY_LIMIT, priceUsd);
+      if (geckoDays.length) {
+        days = geckoDays;
+        if (!source) source = "gecko";
+      }
+    }
+
+    return { days, hours, source: source === "paprika-shallow" ? "paprika" : source };
+  }
+
+  function clearUi(asset) {
+    setText("brand-subtitle", asset.subtitle);
+    setText("asset-price-label", asset.label);
+    setText("top-price", "—");
+    setText("performance-direction", asset.label);
+    setText("bottom-performance", "—");
+    setText("bottom-multiple", "—");
+    setText("performance-context", `SINCE THE MEASURED ${asset.label} BOTTOM`);
+    setText("cycle-title", `${asset.label} CYCLE PROGRESS`);
+    setText("pulse-label", `24H ${asset.label} PULSE`);
+    setText("pulse-change", "—");
+    setText("cycle-progress-percent", "—");
+    setText("chart-title", `${asset.label} · LOADING`);
+    setText("chart-kicker", "LOADING LIVE FEED");
+    const proof = $("chart-proof");
+    if (proof) proof.textContent = "Loading candles…";
+    const fill = $("cycle-fill");
+    const thumb = $("cycle-thumb");
+    if (fill) fill.style.width = "0.8%";
+    if (thumb) {
+      thumb.textContent = "—";
+      thumb.style.left = "2%";
+    }
+    ["performance-direction", "bottom-performance", "bottom-multiple", "pulse-change"].forEach((id) => {
+      const el = $(id);
+      el?.classList.remove("is-up", "is-down");
+    });
+    $("bottom-performance")?.closest(".card")?.classList.remove("is-up", "is-down");
+    $("pulse-change")?.closest(".pulse")?.classList.remove("is-up", "is-down");
+    const logo = $("brand-asset-logo");
+    if (logo) logo.src = asset.logo;
   }
 
   function resolveBottom(asset, series) {
@@ -254,9 +495,15 @@
         vertLines: { color: "rgba(255,255,255,0.06)" },
         horzLines: { color: "rgba(255,255,255,0.08)" },
       },
-      rightPriceScale: {
+      // Original thebestchart put % on the LEFT
+      leftPriceScale: {
+        visible: true,
         borderVisible: false,
         scaleMargins: { top: 0.08, bottom: 0.08 },
+      },
+      rightPriceScale: {
+        visible: false,
+        borderVisible: false,
       },
       timeScale: {
         borderVisible: false,
@@ -279,23 +526,25 @@
       borderDownColor: "#ff4d6d",
       wickUpColor: "#3dff9a",
       wickDownColor: "#ff4d6d",
+      priceScaleId: "left",
       priceFormat: { type: "price", precision: 8, minMove: 0.00000001 },
     });
 
     areaSeries = addSeriesCompat("area", {
-      lineColor: "#3dff9a",
-      topColor: "rgba(61, 255, 154, 0.35)",
-      bottomColor: "rgba(61, 255, 154, 0.02)",
-      lineWidth: 2,
+      lineColor: "#ff5d8e",
+      topColor: "rgba(255, 93, 142, 0.35)",
+      bottomColor: "rgba(255, 23, 79, 0.02)",
+      lineWidth: 3,
       priceLineVisible: true,
       lastValueVisible: true,
+      priceScaleId: "left",
       priceFormat: {
         type: "custom",
-        formatter: (v) => fmtPct(v, 1),
+        formatter: (v) => fmtPct(v, 0),
         minMove: 0.01,
       },
     });
-    areaSeries.applyOptions({ visible: false });
+    candleSeries.applyOptions({ visible: false });
 
     const ro = new ResizeObserver(() => {
       if (!chart || !host) return;
@@ -329,6 +578,17 @@
     };
   }
 
+  /** Page shell always matches the chart line color (green↔red). */
+  function setPageTone(up) {
+    const tone = up ? "up" : "down";
+    document.documentElement.dataset.tone = tone;
+    document.body.dataset.tone = tone;
+    document.body.classList.toggle("tone-up", up);
+    document.body.classList.toggle("tone-down", !up);
+    const theme = document.querySelector('meta[name="theme-color"]');
+    if (theme) theme.setAttribute("content", up ? "#0a9a4e" : "#c70024");
+  }
+
   function syncModeButtons() {
     $("mode-usd")?.setAttribute("aria-pressed", chartMode === "usd" ? "true" : "false");
     $("mode-bottom")?.setAttribute("aria-pressed", chartMode === "bottom" ? "true" : "false");
@@ -339,8 +599,15 @@
     if (!candleSeries || !areaSeries) return;
 
     const { hours, days, bottom, quote, asset } = payload;
-    const hourSeries = hours?.length ? hours : days;
-    const daySeries = days?.length ? days : hours;
+    const hourSeries = hours?.length ? hours : days || [];
+    const daySeries = days?.length ? days : hours || [];
+
+    if (!hourSeries.length && !daySeries.length) {
+      candleSeries.setData([]);
+      areaSeries.setData([]);
+      setText("chart-title", `${asset.label} · WAITING ON CANDLES`);
+      return;
+    }
 
     if (chartMode === "usd") {
       candleSeries.applyOptions({ visible: true });
@@ -354,12 +621,28 @@
           close: p.c,
         }))
       );
-      setText("chart-kicker", "LIVE USD · HOURLY · GECKOTERMINAL");
+      // USD mode: page follows last candle direction (same green/red as wicks)
+      const lastBar = hourSeries[hourSeries.length - 1];
+      const lineUp = lastBar
+        ? (lastBar.c ?? 0) >= (lastBar.o ?? lastBar.c ?? 0)
+        : up;
+      setPageTone(lineUp);
+      setText(
+        "chart-kicker",
+        payload.candleSource === "paprika"
+          ? "LIVE USD · HOURLY · DEXPAPRIKA"
+          : payload.candleSource === "gecko"
+            ? "LIVE USD · HOURLY · GECKO BACKUP"
+            : "LIVE USD · DEXSCREENER PATH"
+      );
       setText("chart-title", `${asset.label} · USD PRICE`);
     } else {
       candleSeries.applyOptions({ visible: false });
       areaSeries.applyOptions({ visible: true });
-      const c = chartColors(up);
+      const last = daySeries[daySeries.length - 1];
+      const lineUp = last && bottom > 0 ? last.c >= bottom : up;
+      const c = chartColors(lineUp);
+      setPageTone(lineUp);
       areaSeries.applyOptions({
         lineColor: c.lineColor,
         topColor: c.topColor,
@@ -373,7 +656,15 @@
           value: ((p.c / bottom) - 1) * 100,
         }))
       );
-      setText("chart-kicker", "FROM MEASURED BOTTOM · DAILY");
+      setText(
+        "chart-kicker",
+        (asset.measuredBottom ? "FROM MEASURED BOTTOM" : "FROM WINDOW LOW") +
+          (payload.candleSource === "paprika"
+            ? " · DEXPAPRIKA"
+            : payload.candleSource === "gecko"
+              ? " · GECKO"
+              : " · DEX")
+      );
       setText("chart-title", `${asset.label} · BOTTOM TO NOW`);
     }
 
@@ -384,7 +675,14 @@
     const proof = $("chart-proof");
     if (proof) {
       proof.innerHTML =
-        `${hourSeries.length} hourly candles · last close ${fmtPrice(last?.c)} @ ${when} · ` +
+        `${
+          payload.candleSource === "paprika"
+            ? hourSeries.length + " paprika candles"
+            : payload.candleSource === "gecko"
+              ? hourSeries.length + " gecko candles"
+              : "DexScreener path"
+        } · ` +
+        `last ${fmtPrice(last?.c)} @ ${when} · ` +
         `Dex spot ${fmtPrice(quote.priceUsd)} · ` +
         `<a href="${quote.url || asset.dexUrl}" target="_blank" rel="noopener noreferrer">verify on DexScreener</a>`;
     }
@@ -417,6 +715,7 @@
   function apply(assetKey, payload) {
     const asset = ASSETS[assetKey];
     const { quote, days, hours, bottom } = payload;
+    if (!quote || !Number.isFinite(quote.priceUsd) || quote.priceUsd <= 0) return;
     const series = days?.length ? days : hours;
     const price = quote.priceUsd;
     const multiple = price / bottom;
@@ -429,7 +728,12 @@
     setText("performance-direction", up ? asset.upCopy : asset.downCopy);
     setText("bottom-performance", fmtPct(perfPct));
     setText("bottom-multiple", fmtMult(multiple));
-    setText("performance-context", `SINCE THE MEASURED ${asset.label} BOTTOM`);
+    setText(
+      "performance-context",
+      asset.measuredBottom
+        ? `SINCE THE MEASURED ${asset.label} BOTTOM`
+        : `SINCE ${asset.label} ${OHLCV_DAY_LIMIT}D WINDOW LOW`
+    );
     setText("cycle-title", `${asset.label} CYCLE PROGRESS`);
     setText("pulse-label", `24H ${asset.label} PULSE`);
     setText("pulse-change", fmtPct(quote.change24h));
@@ -444,6 +748,9 @@
     $("pulse-change")?.closest(".pulse")?.classList.toggle("is-up", dayUp);
     $("pulse-change")?.closest(".pulse")?.classList.toggle("is-down", !dayUp);
 
+    // Page tone is finalized in updateChart to match the drawn line / last candle
+    if (!hours?.length && !days?.length) setPageTone(up);
+
     const logo = $("brand-asset-logo");
     if (logo) logo.src = asset.logo;
 
@@ -451,8 +758,14 @@
     updateCycle(multiple);
     syncModeButtons();
 
+    const srcLabel =
+      payload.candleSource === "paprika"
+        ? "DexPaprika"
+        : payload.candleSource === "gecko"
+          ? "Gecko backup"
+          : "Dex path";
     setStatus(
-      `<strong>LIVE</strong> · public DexScreener + GeckoTerminal · bottom ${fmtPrice(bottom)} · ` +
+      `<strong>LIVE</strong> · DexScreener · ${srcLabel} · bottom ${fmtPrice(bottom)} · ` +
         `<a href="${quote.url || asset.dexUrl}" target="_blank" rel="noopener noreferrer">pair</a>`,
       "ok"
     );
@@ -462,35 +775,136 @@
     syncShareModeButtons();
   }
 
-  async function refresh(assetKey = current) {
+  function paintFromDex(assetKey, quote) {
+    const asset = ASSETS[assetKey];
+    if (!asset || !quote) return;
+    const prev = cache.get(assetKey);
+    const spark = sparkFromDex(quote);
+    const hasRealDays = !!(isRealCandleSource(prev?.candleSource) && prev.days?.length);
+    const hasRealHours = !!(isRealCandleSource(prev?.candleSource) && prev.hours?.length);
+    const days = hasRealDays ? prev.days : spark;
+    const hours = hasRealHours ? prev.hours : spark;
+    const bottom =
+      (Number.isFinite(asset.measuredBottom) && asset.measuredBottom > 0
+        ? asset.measuredBottom
+        : null) ||
+      (hasRealDays ? prev.bottom : null) ||
+      (spark.length ? Math.min(...spark.map((p) => p.c)) : quote.priceUsd);
+    const payload = {
+      quote,
+      days,
+      hours,
+      bottom,
+      at: Date.now(),
+      candleSource: hasRealDays || hasRealHours ? prev.candleSource : "dex-spark",
+      candlesAt: prev?.candlesAt || 0,
+    };
+    cache.set(assetKey, payload);
+    apply(assetKey, payload);
+  }
+
+  async function enrichCandles(assetKey, quote) {
+    const asset = ASSETS[assetKey];
+    if (!asset || !quote) return;
+    const key = assetKey + ":" + (chartMode === "usd" ? "h" : "d");
+    if (candleInflight.has(key)) return;
+    const prev = cache.get(assetKey);
+    const wantHours = chartMode === "usd";
+    if (
+      isRealCandleSource(prev?.candleSource) &&
+      prev.candlesAt &&
+      Date.now() - prev.candlesAt < CANDLE_TTL_MS &&
+      (wantHours ? prev.hours?.length > 10 : prev.days?.length > 10)
+    ) {
+      return;
+    }
+
+    candleInflight.add(key);
+    try {
+      const got = await loadCandlesForMode(asset, quote.priceUsd, wantHours);
+      if (current !== assetKey) return;
+      if (!got.days.length && !got.hours.length) return;
+
+      const seriesForBottom = got.days.length ? got.days : got.hours;
+      const bottom = resolveBottom(asset, seriesForBottom);
+      const payload = {
+        quote,
+        days: got.days.length ? got.days : prev?.days || sparkFromDex(quote),
+        hours: got.hours.length ? got.hours : prev?.hours || sparkFromDex(quote),
+        bottom,
+        at: Date.now(),
+        candlesAt: Date.now(),
+        candleSource: got.source || "gecko",
+      };
+      cache.set(assetKey, payload);
+      saveStoredCandles(assetKey, payload);
+      apply(assetKey, payload);
+    } finally {
+      candleInflight.delete(key);
+    }
+  }
+
+  async function refresh(assetKey = current, opts = {}) {
     const asset = ASSETS[assetKey];
     if (!asset) return;
-    current = assetKey;
-    markTabs(assetKey);
-    setStatus(`Loading ${asset.label}…`, "loading");
+    const silent = !!opts.silent;
+    const gen = silent ? loadGen : ++loadGen;
+
+    if (!silent) {
+      current = assetKey;
+      markTabs(assetKey);
+      let cached = cache.get(assetKey);
+      if (!cached) {
+        const stored = loadStoredCandles(assetKey);
+        if (stored) {
+          cached = {
+            quote: {
+              priceUsd: stored.days?.[stored.days.length - 1]?.c ||
+                stored.hours?.[stored.hours.length - 1]?.c ||
+                0,
+              change24h: NaN,
+              url: asset.dexUrl,
+              source: "cache",
+            },
+            days: stored.days || [],
+            hours: stored.hours || [],
+            bottom: stored.bottom,
+            at: stored.candlesAt || Date.now(),
+            candlesAt: stored.candlesAt || 0,
+            candleSource: stored.candleSource,
+          };
+          cache.set(assetKey, cached);
+        }
+      }
+      if (cached && (cached.quote?.priceUsd > 0 || cached.days?.length || cached.hours?.length)) {
+        apply(assetKey, cached);
+      } else {
+        clearUi(asset);
+        setStatus(`Loading ${asset.label}…`, "loading");
+      }
+    }
 
     try {
-      const [quote, days, hours] = await Promise.all([
-        loadQuote(asset),
-        loadOhlcv(asset, "day", OHLCV_DAY_LIMIT),
-        loadOhlcv(asset, "hour", OHLCV_HOUR_LIMIT).catch(() => []),
-      ]);
+      const quote = await loadQuote(asset);
+      if (!silent && (gen !== loadGen || current !== assetKey)) return;
       if (!Number.isFinite(quote.priceUsd) || quote.priceUsd <= 0) {
         throw new Error("bad price");
       }
-      const seriesForBottom = days.length ? days : hours;
-      const bottom = resolveBottom(asset, seriesForBottom);
-      const payload = { quote, days, hours, bottom, at: Date.now() };
-      cache.set(assetKey, payload);
-      apply(assetKey, payload);
+      if (!silent && current === assetKey) {
+        paintFromDex(assetKey, quote);
+        enrichCandles(assetKey, quote);
+      }
     } catch (err) {
-      console.error("[live]", assetKey, err);
-      const cached = cache.get(assetKey);
-      if (cached) {
-        apply(assetKey, cached);
-        setStatus(`Cached ${asset.label} · feed error: ${err.message || err}`, "error");
+      console.error("[live] dex", assetKey, err);
+      if (silent) return;
+      if (gen !== loadGen || current !== assetKey) return;
+      const hit = cache.get(assetKey);
+      if (hit?.quote?.priceUsd > 0 || hit?.days?.length) {
+        apply(assetKey, hit);
+        setStatus(`Showing last good ${asset.label} · Dex delayed`, "loading");
       } else {
-        setStatus(`Price feed error for ${asset.label}: ${err.message || err}`, "error");
+        clearUi(asset);
+        setStatus(`DexScreener error for ${asset.label}: ${err.message || err}`, "error");
       }
     }
   }
@@ -510,49 +924,137 @@
 
   function themeColors(theme) {
     if (theme === "pls") {
-      return { g0: "#3a0a7a", g1: "#1450d0", g2: "#39c7ff", line: "#9ef0ff", pill: "rgba(10, 30, 90, 0.55)" };
+      return {
+        g0: "#12063a",
+        g1: "#1a3fd0",
+        g2: "#2ec8ff",
+        accent: "#9ef0ff",
+        up: "#3dff9a",
+        down: "#ff6b8a",
+        glass: "rgba(8, 18, 64, 0.48)",
+      };
     }
     if (theme === "meme") {
-      return { g0: "#05324a", g1: "#0b6e8a", g2: "#2fe0c0", line: "#ffe566", pill: "rgba(8, 40, 70, 0.55)" };
+      return {
+        g0: "#031820",
+        g1: "#0a6a78",
+        g2: "#2fe0c0",
+        accent: "#ffe566",
+        up: "#3dff9a",
+        down: "#ff6b8a",
+        glass: "rgba(4, 28, 40, 0.5)",
+      };
     }
-    return { g0: "#7a0018", g1: "#d4004a", g2: "#ff4d9a", line: "#ff9ec0", pill: "rgba(40, 0, 18, 0.55)" };
+    return {
+      g0: "#3a0010",
+      g1: "#c70035",
+      g2: "#ff4d9a",
+      accent: "#ffb3d0",
+      up: "#3dff9a",
+      down: "#ff6b8a",
+      glass: "rgba(28, 0, 12, 0.5)",
+    };
   }
 
   function roundRect(ctx, x, y, w, h, r) {
+    const rr = Math.min(r, w / 2, h / 2);
     ctx.beginPath();
-    ctx.moveTo(x + r, y);
-    ctx.arcTo(x + w, y, x + w, y + h, r);
-    ctx.arcTo(x + w, y + h, x, y + h, r);
-    ctx.arcTo(x, y + h, x, y, r);
-    ctx.arcTo(x, y, x + w, y, r);
+    ctx.moveTo(x + rr, y);
+    ctx.arcTo(x + w, y, x + w, y + h, rr);
+    ctx.arcTo(x + w, y + h, x, y + h, rr);
+    ctx.arcTo(x, y + h, x, y, rr);
+    ctx.arcTo(x, y, x + w, y, rr);
     ctx.closePath();
   }
 
-  function drawSpark(ctx, pts, x, y, w, h, color) {
+  function hexToRgba(hex, a) {
+    const h = hex.replace("#", "");
+    const n = parseInt(h.length === 3 ? h.split("").map((c) => c + c).join("") : h, 16);
+    const r = (n >> 16) & 255;
+    const g = (n >> 8) & 255;
+    const b = n & 255;
+    return `rgba(${r},${g},${b},${a})`;
+  }
+
+  function drawAreaSpark(ctx, pts, x, y, w, h, color) {
     if (!pts.length) return;
-    const xs = pts.map((_, i) => x + (i / (pts.length - 1 || 1)) * w);
+    const n = pts.length;
+    const xs = pts.map((_, i) => x + (i / Math.max(n - 1, 1)) * w);
     const min = Math.min(...pts);
     const max = Math.max(...pts);
     const span = Math.max(max - min, 1e-12);
-    const ys = pts.map((v) => y + h - ((v - min) / span) * h);
+    const pad = h * 0.08;
+    const ys = pts.map((v) => y + pad + (h - pad * 2) * (1 - (v - min) / span));
+
     ctx.save();
+    const fill = ctx.createLinearGradient(0, y, 0, y + h);
+    fill.addColorStop(0, hexToRgba(color, 0.55));
+    fill.addColorStop(1, hexToRgba(color, 0));
+    ctx.beginPath();
+    ctx.moveTo(xs[0], y + h);
+    xs.forEach((px, i) => ctx.lineTo(px, ys[i]));
+    ctx.lineTo(xs[n - 1], y + h);
+    ctx.closePath();
+    ctx.fillStyle = fill;
+    ctx.fill();
+
     ctx.strokeStyle = color;
-    ctx.lineWidth = 4;
+    ctx.lineWidth = 5;
     ctx.lineJoin = "round";
     ctx.lineCap = "round";
     ctx.shadowColor = color;
-    ctx.shadowBlur = 18;
+    ctx.shadowBlur = 22;
     ctx.beginPath();
     xs.forEach((px, i) => (i ? ctx.lineTo(px, ys[i]) : ctx.moveTo(px, ys[i])));
     ctx.stroke();
-    const lx = xs[xs.length - 1];
-    const ly = ys[ys.length - 1];
     ctx.shadowBlur = 0;
+
+    const lx = xs[n - 1];
+    const ly = ys[n - 1];
     ctx.fillStyle = "#fff";
     ctx.beginPath();
-    ctx.arc(lx, ly, 7, 0, Math.PI * 2);
+    ctx.arc(lx, ly, 8, 0, Math.PI * 2);
     ctx.fill();
+    ctx.strokeStyle = color;
+    ctx.lineWidth = 3;
+    ctx.beginPath();
+    ctx.arc(lx, ly, 8, 0, Math.PI * 2);
+    ctx.stroke();
     ctx.restore();
+  }
+
+  function drawMiniCandles(ctx, bars, x, y, w, h, upColor, downColor) {
+    if (!bars.length) return;
+    const n = bars.length;
+    const gap = 1.5;
+    const cw = Math.max(2, (w - gap * (n - 1)) / n);
+    let lo = Infinity;
+    let hi = -Infinity;
+    bars.forEach((b) => {
+      lo = Math.min(lo, b.l ?? b.c);
+      hi = Math.max(hi, b.h ?? b.c);
+    });
+    const span = Math.max(hi - lo, 1e-12);
+    const yOf = (v) => y + h * (1 - (v - lo) / span);
+
+    bars.forEach((b, i) => {
+      const cx = x + i * (cw + gap) + cw / 2;
+      const o = b.o ?? b.c;
+      const c = b.c;
+      const up = c >= o;
+      const color = up ? upColor : downColor;
+      ctx.strokeStyle = color;
+      ctx.fillStyle = color;
+      ctx.lineWidth = 1.5;
+      ctx.beginPath();
+      ctx.moveTo(cx, yOf(b.h ?? c));
+      ctx.lineTo(cx, yOf(b.l ?? c));
+      ctx.stroke();
+      const top = yOf(Math.max(o, c));
+      const bot = yOf(Math.min(o, c));
+      const bh = Math.max(2, bot - top);
+      ctx.fillRect(cx - cw / 2, top, cw, bh);
+    });
   }
 
   async function renderShareCard(assetKey = current, mode = shareMode) {
@@ -569,22 +1071,33 @@
     const multiple = quote.priceUsd / payload.bottom;
     const perfPct = (multiple - 1) * 100;
     const today = quote.change24h;
+    const value = mode === "bottom" ? perfPct : today;
+    const up = Number.isFinite(value) ? value >= 0 : true;
+    const tone = up ? c.up : c.down;
 
-    const grad = ctx.createLinearGradient(0, 0, W, H);
+    // Background
+    const grad = ctx.createLinearGradient(0, 0, W * 0.2, H);
     grad.addColorStop(0, c.g2);
-    grad.addColorStop(0.45, c.g1);
+    grad.addColorStop(0.4, c.g1);
     grad.addColorStop(1, c.g0);
     ctx.fillStyle = grad;
     ctx.fillRect(0, 0, W, H);
 
+    // Soft vignette + diagonal sheen
+    const vig = ctx.createRadialGradient(W * 0.35, H * 0.25, 40, W * 0.5, H * 0.5, W * 0.75);
+    vig.addColorStop(0, "rgba(255,255,255,0.08)");
+    vig.addColorStop(1, "rgba(0,0,0,0.35)");
+    ctx.fillStyle = vig;
+    ctx.fillRect(0, 0, W, H);
+
     ctx.save();
-    ctx.globalAlpha = 0.12;
+    ctx.globalAlpha = 0.07;
     ctx.strokeStyle = "#fff";
     ctx.lineWidth = 2;
-    for (let i = -4; i < 14; i++) {
+    for (let i = -6; i < 16; i++) {
       ctx.beginPath();
-      ctx.moveTo(i * 110, 0);
-      ctx.lineTo(i * 110 + 420, H);
+      ctx.moveTo(i * 100, 0);
+      ctx.lineTo(i * 100 + 380, H);
       ctx.stroke();
     }
     ctx.restore();
@@ -596,58 +1109,107 @@
       logo = null;
     }
     if (logo) {
-      ctx.drawImage(logo, 48, 42, 72, 72);
-      ctx.drawImage(logo, W - 360, H - 360, 340, 340);
+      ctx.save();
+      ctx.globalAlpha = 0.1;
+      ctx.drawImage(logo, W - 300, H - 280, 320, 320);
+      ctx.restore();
     }
 
-    ctx.fillStyle = "#fff";
-    ctx.font = "800 42px Sora, Manrope, sans-serif";
-    ctx.fillText(asset.label, 140, 78);
-    ctx.globalAlpha = 0.85;
-    ctx.font = "700 16px Manrope, sans-serif";
-    ctx.fillText(asset.tagline, 140, 108);
-    ctx.globalAlpha = 1;
+    // Glass header bar
+    ctx.fillStyle = c.glass;
+    roundRect(ctx, 36, 28, W - 72, 96, 28);
+    ctx.fill();
+    ctx.strokeStyle = "rgba(255,255,255,0.18)";
+    ctx.lineWidth = 1.5;
+    roundRect(ctx, 36, 28, W - 72, 96, 28);
+    ctx.stroke();
 
-    const value = mode === "bottom" ? perfPct : today;
-    const up = value >= 0;
+    if (logo) ctx.drawImage(logo, 56, 44, 64, 64);
+
+    ctx.fillStyle = "#fff";
+    ctx.font = "800 36px Sora, Manrope, sans-serif";
+    ctx.fillText(asset.label, 140, 72);
+    ctx.fillStyle = "rgba(255,255,255,0.72)";
+    ctx.font = "700 15px Manrope, sans-serif";
+    ctx.fillText(asset.tagline + "  ·  " + SITE, 140, 100);
+
+    ctx.fillStyle = "rgba(255,255,255,0.9)";
+    ctx.font = "800 18px Manrope, sans-serif";
+    ctx.textAlign = "right";
+    ctx.fillText(fmtPrice(quote.priceUsd), W - 56, 72);
+    ctx.fillStyle = "rgba(255,255,255,0.55)";
+    ctx.font = "700 13px Manrope, sans-serif";
+    ctx.fillText("LIVE USD", W - 56, 98);
+    ctx.textAlign = "left";
+
     let title;
     if (mode === "today" && asset.theme === "meme") title = `${asset.label} 24H`;
     else if (mode === "bottom" && asset.theme === "pls") title = up ? "PLS IS PULSING" : "PLS IS COOLING";
+    else if (mode === "today") title = up ? `${asset.label} IS UP` : `${asset.label} IS DOWN`;
     else title = up ? asset.shareTitleUp : asset.shareTitleDown;
 
-    ctx.font = "800 54px Sora, Manrope, sans-serif";
-    ctx.fillText(title, 56, 220);
-    ctx.fillStyle = up ? "#3dff9a" : "#ffffff";
-    ctx.font = "800 120px Sora, Manrope, sans-serif";
-    ctx.fillText(fmtPct(value), 56, 340);
     ctx.fillStyle = "#fff";
+    ctx.font = "800 48px Sora, Manrope, sans-serif";
+    ctx.fillText(title, 48, 190);
 
+    ctx.fillStyle = tone;
+    ctx.font = "800 128px Sora, Manrope, sans-serif";
+    ctx.shadowColor = tone;
+    ctx.shadowBlur = 28;
+    ctx.fillText(fmtPct(value), 48, 318);
+    ctx.shadowBlur = 0;
+
+    const arrow = up ? "▲" : "▼";
     const pillText =
       mode === "today"
-        ? asset.theme === "meme"
-          ? "LIVE DAILY MOVE"
-          : "TODAY"
-        : `${fmtMult(multiple)} FROM BOTTOM`;
-    ctx.font = "800 22px Manrope, sans-serif";
-    const pw = ctx.measureText(pillText).width + 56;
-    ctx.fillStyle = c.pill;
-    roundRect(ctx, 56, 370, pw, 44, 22);
+        ? `${arrow}  24H MOVE`
+        : `${arrow}  ${fmtMult(multiple)} FROM BOTTOM`;
+    ctx.font = "800 20px Manrope, sans-serif";
+    const pw = ctx.measureText(pillText).width + 48;
+    ctx.fillStyle = "rgba(0,0,0,0.38)";
+    roundRect(ctx, 48, 346, pw, 42, 21);
     ctx.fill();
     ctx.fillStyle = "#fff";
-    ctx.fillText("▲  " + pillText, 74, 399);
+    ctx.fillText(pillText, 68, 374);
 
-    const sparkSrc = (payload.hours?.length ? payload.hours : payload.days) || [];
-    drawSpark(ctx, sparkSrc.map((p) => p.c).slice(-40), 48, 450, W - 420, 140, c.line);
-
-    ctx.fillStyle = "rgba(0,0,0,0.45)";
-    roundRect(ctx, 48, H - 78, 480, 44, 22);
+    // Chart panel
+    const panelX = 48;
+    const panelY = 410;
+    const panelW = W - 96;
+    const panelH = 168;
+    ctx.fillStyle = "rgba(0,0,0,0.32)";
+    roundRect(ctx, panelX, panelY, panelW, panelH, 24);
     ctx.fill();
-    ctx.fillStyle = "rgba(255,255,255,0.65)";
-    ctx.font = "700 14px Manrope, sans-serif";
-    ctx.fillText("SHARED VIA", 78, H - 50);
+    ctx.strokeStyle = "rgba(255,255,255,0.14)";
+    ctx.lineWidth = 1.5;
+    roundRect(ctx, panelX, panelY, panelW, panelH, 24);
+    ctx.stroke();
+
+    const hourBars = (payload.hours || []).slice(-48);
+    const dayBars = (payload.days || []).slice(-60);
+    if (mode === "today" && hourBars.length > 4) {
+      drawMiniCandles(ctx, hourBars, panelX + 24, panelY + 18, panelW - 48, panelH - 36, c.up, c.down);
+    } else {
+      const sparkSrc = (dayBars.length ? dayBars : hourBars).map((p) => p.c);
+      drawAreaSpark(ctx, sparkSrc, panelX + 24, panelY + 18, panelW - 48, panelH - 36, tone);
+    }
+
+    // Footer brand
+    ctx.fillStyle = "rgba(0,0,0,0.42)";
+    roundRect(ctx, 48, H - 72, 520, 40, 20);
+    ctx.fill();
+    ctx.fillStyle = "rgba(255,255,255,0.55)";
+    ctx.font = "700 12px Manrope, sans-serif";
+    ctx.fillText("SHARED VIA", 72, H - 46);
     ctx.fillStyle = "#fff";
-    ctx.font = "800 18px Manrope, sans-serif";
-    ctx.fillText(SITE.toUpperCase(), 180, H - 50);
+    ctx.font = "800 16px Manrope, sans-serif";
+    ctx.fillText(SITE.toUpperCase(), 168, H - 46);
+
+    ctx.fillStyle = "rgba(255,255,255,0.45)";
+    ctx.font = "700 12px Manrope, sans-serif";
+    ctx.textAlign = "right";
+    ctx.fillText("DexScreener + GeckoTerminal · no tracking", W - 56, H - 46);
+    ctx.textAlign = "left";
   }
 
   function syncShareModeButtons() {
@@ -668,9 +1230,20 @@
       ctx.font = "700 36px Manrope, sans-serif";
       ctx.fillText("Rendering…", 56, 120);
     }
-    if (!cache.get(current)) await refresh(current);
     syncShareModeButtons();
     dialog.showModal();
+    if (!cache.get(current)) await refresh(current);
+    if (!cache.get(current)) {
+      if (canvas) {
+        const ctx = canvas.getContext("2d");
+        ctx.fillStyle = "#1a0010";
+        ctx.fillRect(0, 0, canvas.width, canvas.height);
+        ctx.fillStyle = "#ff6b8a";
+        ctx.font = "700 32px Manrope, sans-serif";
+        ctx.fillText("No live data yet — try again", 56, 120);
+      }
+      return;
+    }
     await renderShareCard(current, mode);
   }
 
@@ -706,13 +1279,19 @@
       chartMode = "usd";
       syncModeButtons();
       const payload = cache.get(current);
-      if (payload) apply(current, payload);
+      if (payload) {
+        apply(current, payload);
+        if (payload.quote) enrichCandles(current, payload.quote);
+      }
     });
     $("mode-bottom")?.addEventListener("click", () => {
       chartMode = "bottom";
       syncModeButtons();
       const payload = cache.get(current);
-      if (payload) apply(current, payload);
+      if (payload) {
+        apply(current, payload);
+        if (payload.quote) enrichCandles(current, payload.quote);
+      }
     });
     $("quick-share")?.addEventListener("click", () => openShare("today"));
     $("share-today")?.addEventListener("click", () => {
