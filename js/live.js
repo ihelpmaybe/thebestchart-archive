@@ -198,11 +198,28 @@
     clearRevealClip();
   }
 
+  /** First bar flush left, last bar flush right — every paint. */
+  function pinSeriesToEdges(barCount) {
+    if (!chart || !(barCount > 0)) return;
+    const ts = chart.timeScale();
+    ts.applyOptions({ fixLeftEdge: true, fixRightEdge: true });
+    try {
+      // Logical 0 = leftmost bar — more reliable than time range for "always start left"
+      ts.setVisibleLogicalRange({ from: 0, to: Math.max(0, barCount - 1) });
+    } catch (_) {
+      try {
+        ts.fitContent();
+      } catch (__) {
+        /* ignore */
+      }
+    }
+  }
+
   /**
    * Full series + final scale first (line hidden).
    * Wipe left→right on the plot pane only — %/scale already final.
    */
-  function revealLineLeftToRight(fromTime, toTime) {
+  function revealLineLeftToRight(barCount) {
     stopReveal();
     const gen = revealGen;
     const pane = plotPaneEl();
@@ -211,38 +228,21 @@
       return;
     }
 
-    // Pin first bar to the left edge / last bar to the right — no empty lead-in
-    if (fromTime != null && toTime != null && fromTime !== toTime) {
-      try {
-        chart.timeScale().setVisibleRange({ from: fromTime, to: toTime });
-      } catch (_) {
-        chart.timeScale().fitContent();
-      }
-    } else {
-      chart.timeScale().fitContent();
-    }
+    pinSeriesToEdges(barCount);
 
     revealActive = true;
     revealPane = pane;
     areaSeries.applyOptions({ lastValueVisible: false, priceLineVisible: false });
 
-    // Hide plot; left % scale stays visible
+    // Hide plot; left % scale stays visible. Wipe always begins at pane left (0).
     pane.style.transition = "none";
     pane.style.clipPath = "inset(0 100% 0 0)";
     void pane.offsetWidth;
 
-    // Two frames so range/layout settle before the wipe starts at the LEFT
     requestAnimationFrame(() => {
       requestAnimationFrame(() => {
         if (gen !== revealGen) return;
-        // Re-assert range right before wipe (LWC sometimes relaxes it)
-        if (fromTime != null && toTime != null && fromTime !== toTime) {
-          try {
-            chart.timeScale().setVisibleRange({ from: fromTime, to: toTime });
-          } catch (_) {
-            /* keep prior */
-          }
-        }
+        pinSeriesToEdges(barCount);
         pane.style.transition = `clip-path ${REVEAL_MS}ms linear`;
         pane.style.clipPath = "inset(0 0% 0 0)";
       });
@@ -252,6 +252,7 @@
       if (gen !== revealGen) return;
       revealTimer = 0;
       clearRevealClip();
+      pinSeriesToEdges(barCount);
       areaSeries.applyOptions({ lastValueVisible: true, priceLineVisible: true });
       revealActive = false;
     }, REVEAL_MS + 60);
@@ -838,21 +839,15 @@
     });
     // Paint the full final chart first (scale + %), then wipe-reveal the line only
     areaSeries.setData(pctBars);
-    const t0 = pctBars[0].time;
-    const t1 = pctBars[pctBars.length - 1].time;
-    try {
-      if (t0 !== t1) chart.timeScale().setVisibleRange({ from: t0, to: t1 });
-      else chart.timeScale().fitContent();
-    } catch (_) {
-      chart.timeScale().fitContent();
-    }
+    pinSeriesToEdges(pctBars.length);
 
     if (sig !== lastRevealSig) {
       lastRevealSig = sig;
-      revealLineLeftToRight(t0, t1);
+      revealLineLeftToRight(pctBars.length);
     } else if (revealActive) {
       // mid-wipe refresh — do not interrupt
     } else {
+      pinSeriesToEdges(pctBars.length);
       areaSeries.applyOptions({ lastValueVisible: true, priceLineVisible: true });
     }
 
