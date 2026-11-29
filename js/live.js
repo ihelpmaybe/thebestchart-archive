@@ -748,11 +748,11 @@
     }
     if (theme === "provex") {
       return {
-        lineColor: "#ff6ad5",
-        topColor: "rgba(255, 106, 213, 0.45)",
-        bottomColor: "rgba(180, 40, 200, 0.03)",
-        marker: "#ffb3ec",
-        meta: "#5a0a6a",
+        lineColor: "#ff8c32",
+        topColor: "rgba(255, 140, 50, 0.45)",
+        bottomColor: "rgba(255, 100, 20, 0.03)",
+        marker: "#ffd0a0",
+        meta: "#6a2808",
       };
     }
     if (theme === "inc") {
@@ -766,11 +766,11 @@
     }
     if (theme === "plsx") {
       return {
-        lineColor: "#ff8c32",
-        topColor: "rgba(255, 140, 50, 0.45)",
-        bottomColor: "rgba(255, 100, 20, 0.03)",
-        marker: "#ffd0a0",
-        meta: "#6a2808",
+        lineColor: "#ff6ad5",
+        topColor: "rgba(255, 106, 213, 0.45)",
+        bottomColor: "rgba(180, 40, 200, 0.03)",
+        marker: "#ffb3ec",
+        meta: "#5a0a6a",
       };
     }
     if (theme === "pdai") {
@@ -1166,13 +1166,13 @@
     }
     if (theme === "provex") {
       return {
-        g0: "#1a0228",
-        g1: "#7a1a9a",
-        g2: "#ff6ad5",
-        accent: "#ffb3ec",
-        up: "#ff6ad5",
-        down: "#ff6ad5",
-        glass: "rgba(50, 10, 70, 0.5)",
+        g0: "#1a0800",
+        g1: "#c45a10",
+        g2: "#ff8c32",
+        accent: "#ffd0a0",
+        up: "#ff8c32",
+        down: "#ff8c32",
+        glass: "rgba(40, 16, 4, 0.5)",
       };
     }
     if (theme === "inc") {
@@ -1188,13 +1188,13 @@
     }
     if (theme === "plsx") {
       return {
-        g0: "#1a0800",
-        g1: "#c45a10",
-        g2: "#ff8c32",
-        accent: "#ffd0a0",
-        up: "#ff8c32",
-        down: "#ff8c32",
-        glass: "rgba(40, 16, 4, 0.5)",
+        g0: "#1a0228",
+        g1: "#7a1a9a",
+        g2: "#ff6ad5",
+        accent: "#ffb3ec",
+        up: "#ff6ad5",
+        down: "#ff6ad5",
+        glass: "rgba(50, 10, 70, 0.5)",
       };
     }
     if (theme === "pdai") {
