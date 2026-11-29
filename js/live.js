@@ -182,6 +182,9 @@
           referrerPolicy: "no-referrer",
           signal: ctrl.signal,
         });
+        if (res.status === 402 || res.status === 403) {
+          throw new Error(res.status + " unavailable");
+        }
         if (res.status === 429 || res.status === 503) {
           lastErr = new Error(res.status + " rate limit");
           await sleep(500 + i * 600);
@@ -276,8 +279,15 @@
       const raw = localStorage.getItem(LS_PREFIX + assetKey);
       if (!raw) return null;
       const parsed = JSON.parse(raw);
-      if (!parsed || !Array.isArray(parsed.days) && !Array.isArray(parsed.hours)) return null;
+      if (!parsed || (!Array.isArray(parsed.days) && !Array.isArray(parsed.hours))) return null;
       if (!isRealCandleSource(parsed.candleSource)) return null;
+      // Reject thin stubs that look "real" but leave the chart empty of history
+      const dayN = Array.isArray(parsed.days) ? parsed.days.length : 0;
+      const hourN = Array.isArray(parsed.hours) ? parsed.hours.length : 0;
+      if (dayN < 14 && hourN < 24) {
+        localStorage.removeItem(LS_PREFIX + assetKey);
+        return null;
+      }
       return parsed;
     } catch {
       return null;
@@ -286,6 +296,9 @@
 
   function saveStoredCandles(assetKey, payload) {
     if (!payload || !isRealCandleSource(payload.candleSource)) return;
+    const dayN = payload.days?.length || 0;
+    const hourN = payload.hours?.length || 0;
+    if (dayN < 14 && hourN < 24) return;
     try {
       localStorage.setItem(
         LS_PREFIX + assetKey,
@@ -344,7 +357,7 @@
           `https://api.geckoterminal.com/api/v2/networks/${asset.chain}/pools/` +
           `${asset.pool}/ohlcv/${timeframe}?aggregate=1&limit=${limit}` +
           `&currency=usd&token=${encodeURIComponent(side)}`;
-        const data = await fetchJson(url, { tries: 1, timeoutMs: 4500 });
+        const data = await fetchJson(url, { tries: 2, timeoutMs: 10000 });
         const list = data?.data?.attributes?.ohlcv_list;
         if (!Array.isArray(list) || !list.length) continue;
         const series = mapOhlcv(list);
@@ -360,61 +373,50 @@
   }
 
   /**
-   * Candles: DexPaprika → Gecko. Day history needs depth; paprika free is shallow,
-   * so short paprika series still falls through to gecko.
+   * Candles: for deep history Gecko first (Paprika free is ~24h / often 402).
+   * Paprika only tried for short hourly fills when Gecko hour fails.
    */
   async function loadCandlesForMode(asset, priceUsd, wantHours) {
     let source = "";
     let days = [];
     let hours = [];
 
-    try {
-      if (wantHours) {
-        hours = await loadPaprikaOhlcv(asset, "1h", "-24h");
-        if (hours.length && seriesMatchesQuote(hours, priceUsd)) source = "paprika";
-        else hours = [];
-      } else {
-        // Prefer longer window; free tier may clip or 402
-        days = await loadPaprikaOhlcv(asset, "24h", "-120d");
-        if (days.length < 14) days = await loadPaprikaOhlcv(asset, "24h", "-24h");
-        if (days.length && seriesMatchesQuote(days, priceUsd) && days.length >= 14) {
-          source = "paprika";
-        } else if (days.length && seriesMatchesQuote(days, priceUsd)) {
-          // Keep shallow paprika only if gecko fails later
-          source = "paprika-shallow";
+    // Day series = the from-bottom chart. Needs months, not a 5-point Dex stub.
+    days = await loadGeckoOhlcv(asset, "day", OHLCV_DAY_LIMIT, priceUsd);
+    if (days.length) source = "gecko";
+
+    if (wantHours) {
+      hours = await loadGeckoOhlcv(asset, "hour", OHLCV_HOUR_LIMIT, priceUsd);
+      if (hours.length) source = "gecko";
+      if (!hours.length) {
+        try {
+          hours = await loadPaprikaOhlcv(asset, "1h", "-24h");
+          if (hours.length && seriesMatchesQuote(hours, priceUsd)) {
+            if (!source) source = "paprika";
+          } else {
+            hours = [];
+          }
+        } catch (_) {
+          hours = [];
+        }
+      }
+    }
+
+    // Last-ditch: paprika daily only if gecko day failed (shallow, but better than Dex spark)
+    if (!days.length) {
+      try {
+        days = await loadPaprikaOhlcv(asset, "24h", "-24h");
+        if (days.length && seriesMatchesQuote(days, priceUsd)) {
+          if (!source) source = "paprika";
         } else {
           days = [];
         }
-      }
-    } catch (_) {
-      days = [];
-      hours = [];
-      source = "";
-    }
-
-    if (wantHours && (!hours.length || source !== "paprika")) {
-      hours = await loadGeckoOhlcv(asset, "hour", OHLCV_HOUR_LIMIT, priceUsd);
-      if (hours.length) source = "gecko";
-    }
-    if (!wantHours && (source !== "paprika" || days.length < 14)) {
-      const geckoDays = await loadGeckoOhlcv(asset, "day", OHLCV_DAY_LIMIT, priceUsd);
-      if (geckoDays.length) {
-        days = geckoDays;
-        source = "gecko";
-      } else if (source === "paprika-shallow" && days.length) {
-        source = "paprika";
+      } catch (_) {
+        days = [];
       }
     }
 
-    if (wantHours && !days.length) {
-      const geckoDays = await loadGeckoOhlcv(asset, "day", OHLCV_DAY_LIMIT, priceUsd);
-      if (geckoDays.length) {
-        days = geckoDays;
-        if (!source) source = "gecko";
-      }
-    }
-
-    return { days, hours, source: source === "paprika-shallow" ? "paprika" : source };
+    return { days, hours, source };
   }
 
   function clearUi(asset) {
@@ -814,7 +816,7 @@
       isRealCandleSource(prev?.candleSource) &&
       prev.candlesAt &&
       Date.now() - prev.candlesAt < CANDLE_TTL_MS &&
-      (wantHours ? prev.hours?.length > 10 : prev.days?.length > 10)
+      (wantHours ? (prev.hours?.length || 0) >= 24 : (prev.days?.length || 0) >= 14)
     ) {
       return;
     }
@@ -844,59 +846,56 @@
     }
   }
 
-  async function refresh(assetKey = current, opts = {}) {
+  async function refresh(assetKey = current) {
     const asset = ASSETS[assetKey];
     if (!asset) return;
-    const silent = !!opts.silent;
-    const gen = silent ? loadGen : ++loadGen;
+    const gen = ++loadGen;
 
-    if (!silent) {
-      current = assetKey;
-      markTabs(assetKey);
-      let cached = cache.get(assetKey);
-      if (!cached) {
-        const stored = loadStoredCandles(assetKey);
-        if (stored) {
-          cached = {
-            quote: {
-              priceUsd: stored.days?.[stored.days.length - 1]?.c ||
-                stored.hours?.[stored.hours.length - 1]?.c ||
-                0,
-              change24h: NaN,
-              url: asset.dexUrl,
-              source: "cache",
-            },
-            days: stored.days || [],
-            hours: stored.hours || [],
-            bottom: stored.bottom,
-            at: stored.candlesAt || Date.now(),
-            candlesAt: stored.candlesAt || 0,
-            candleSource: stored.candleSource,
-          };
-          cache.set(assetKey, cached);
-        }
+    current = assetKey;
+    markTabs(assetKey);
+    let cached = cache.get(assetKey);
+    if (!cached) {
+      const stored = loadStoredCandles(assetKey);
+      if (stored) {
+        cached = {
+          quote: {
+            priceUsd:
+              stored.days?.[stored.days.length - 1]?.c ||
+              stored.hours?.[stored.hours.length - 1]?.c ||
+              0,
+            change24h: NaN,
+            url: asset.dexUrl,
+            source: "cache",
+          },
+          days: stored.days || [],
+          hours: stored.hours || [],
+          bottom: stored.bottom,
+          at: stored.candlesAt || Date.now(),
+          candlesAt: stored.candlesAt || 0,
+          candleSource: stored.candleSource,
+        };
+        cache.set(assetKey, cached);
       }
-      if (cached && (cached.quote?.priceUsd > 0 || cached.days?.length || cached.hours?.length)) {
-        apply(assetKey, cached);
-      } else {
-        clearUi(asset);
-        setStatus(`Loading ${asset.label}…`, "loading");
-      }
+    }
+    if (cached && (cached.quote?.priceUsd > 0 || (cached.days?.length || 0) >= 14)) {
+      apply(assetKey, cached);
+    } else {
+      clearUi(asset);
+      setStatus(`Loading ${asset.label}…`, "loading");
     }
 
     try {
       const quote = await loadQuote(asset);
-      if (!silent && (gen !== loadGen || current !== assetKey)) return;
+      if (gen !== loadGen || current !== assetKey) return;
       if (!Number.isFinite(quote.priceUsd) || quote.priceUsd <= 0) {
         throw new Error("bad price");
       }
-      if (!silent && current === assetKey) {
+      if (current === assetKey) {
         paintFromDex(assetKey, quote);
         enrichCandles(assetKey, quote);
       }
     } catch (err) {
       console.error("[live] dex", assetKey, err);
-      if (silent) return;
       if (gen !== loadGen || current !== assetKey) return;
       const hit = cache.get(assetKey);
       if (hit?.quote?.priceUsd > 0 || hit?.days?.length) {
