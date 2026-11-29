@@ -3,9 +3,11 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
-  <title>THEBESTCHART.COM · HEX From The Bottom</title>
-  <meta name="description" content="Live HEX / PulseChain from-the-bottom chart. DexScreener prices + GeckoTerminal history.">
+  <title>From The Bottom · ihelpmaybe</title>
+  <meta name="description" content="Live HEX / PulseChain from-the-bottom chart. Public market data only. No accounts. No tracking.">
   <meta name="theme-color" content="#c70024">
+  <meta name="referrer" content="no-referrer">
+  <meta name="robots" content="index,follow">
   <link rel="icon" type="image/png" href="assets/tbc-app-icon-192.png">
   <link rel="apple-touch-icon" href="assets/tbc-app-icon-192.png">
   <link rel="stylesheet" href="css/app.css">
@@ -18,8 +20,8 @@
       <div class="brand">
         <img id="brand-asset-logo" src="assets/hex-3d-token-v5.webp" width="52" height="52" alt="">
         <div>
-          <h1>THEBESTCHART.COM</h1>
-          <div class="sub" id="brand-subtitle">HEX THE BETTER BITCOIN</div>
+          <h1>ihelpmaybe.github.io</h1>
+          <div class="sub" id="brand-subtitle">HEX · FROM THE BOTTOM</div>
         </div>
       </div>
 
@@ -43,7 +45,6 @@
           <span class="label"><span id="asset-price-label">HEX</span> price ↗</span>
           <strong id="top-price">—</strong>
         </div>
-        <button class="btn" id="open-donate" type="button" title="Copy tip jar">♥ Tip</button>
         <button class="btn" id="quick-share" type="button">𝕏 Share</button>
       </div>
     </header>
@@ -93,7 +94,7 @@
     <section class="card chart-card">
       <div class="chart-head">
         <div>
-          <div class="label" id="chart-kicker">THE HEX PERFORMANCE CHART</div>
+          <div class="label" id="chart-kicker">FROM THE BOTTOM</div>
           <h2 id="chart-title">HEX · BOTTOM TO NOW</h2>
         </div>
         <div class="pulse">
@@ -101,35 +102,24 @@
           <strong id="pulse-change">—</strong>
         </div>
       </div>
-
-      <div class="chart-wrap">
-        <img class="watermark" src="assets/hex-3d-token-v5.webp" alt="" aria-hidden="true">
-        <div class="y-labels" aria-hidden="true">
-          <span id="yaxis-5">—</span>
-          <span id="yaxis-4">—</span>
-          <span id="yaxis-3">—</span>
-          <span id="yaxis-2">—</span>
-          <span id="yaxis-1">—</span>
-          <span id="yaxis-0">+0%</span>
-        </div>
-        <div class="bottom-tag" id="bottom-chart-label">THE BOTTOM</div>
-        <svg id="hex-chart" viewBox="0 0 1000 320" preserveAspectRatio="none" role="img" aria-label="From-the-bottom performance chart">
-          <defs>
-            <linearGradient id="chart-area" x1="0" x2="0" y1="0" y2="1">
-              <stop offset="0%" stop-color="#ff5d8e" stop-opacity="0.28"></stop>
-              <stop offset="55%" stop-color="#ff174f" stop-opacity="0.1"></stop>
-              <stop offset="100%" stop-color="#fff" stop-opacity="0"></stop>
-            </linearGradient>
-          </defs>
-          <g id="grid" stroke="rgba(255,255,255,0.08)" stroke-width="1"></g>
-          <path id="live-area" fill="url(#chart-area)" d=""></path>
-          <path id="live-glow" fill="none" stroke="#ff5d8e" stroke-width="6" stroke-linecap="round" stroke-linejoin="round" opacity="0.35" d=""></path>
-          <path id="live-line" fill="none" stroke="#ffffff" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round" d=""></path>
-          <circle id="live-endpoint" r="5.5" fill="#fff" stroke="#ff5d8e" stroke-width="2" cx="-20" cy="-20"></circle>
-        </svg>
-      </div>
-      <div class="x-labels" id="chart-dates" aria-hidden="true"></div>
+      <div class="chart-wrap" id="chart-host" role="img" aria-label="From-the-bottom price chart"></div>
     </section>
+
+    <footer class="site-foot">
+      <div class="foot-brand">
+        <strong>ihelpmaybe.github.io</strong>
+        <span>Public market reads only · no accounts · no analytics · nothing stored about you</span>
+      </div>
+      <div class="foot-donate">
+        <div class="donate-lbl" id="donate-label">Tip jar (PLS / PulseChain)</div>
+        <div class="donate-row">
+          <code class="donate-addr" id="donate-address">0x64fB4919D9336a059cbD5F4428E319d0F232F64d</code>
+          <button class="btn" type="button" id="donate-copy">Copy</button>
+          <a class="btn" id="donate-scan" href="https://scan.pulsechain.com/address/0x64fB4919D9336a059cbD5F4428E319d0F232F64d" target="_blank" rel="noopener noreferrer">Explorer</a>
+        </div>
+        <p class="donate-meta">Source: <span id="donate-source">…</span></p>
+      </div>
+    </footer>
   </div>
 
   <dialog class="dialog" id="share-dialog">
@@ -151,26 +141,7 @@
     </div>
   </dialog>
 
-  <dialog class="dialog" id="donate-dialog">
-    <div class="donate-panel">
-      <h3>Say thanks</h3>
-      <p class="donate-note">
-        Free chart · no ads. Tips go to the project tip jar (PulseChain / Ethereum).
-        Resolved via signed <code>donate.json</code>, bunker fallback if that fails.
-      </p>
-      <div class="donate-lbl" id="donate-label">Tip jar (PLS / PulseChain)</div>
-      <div class="donate-row">
-        <code class="donate-addr" id="donate-address">0x64fB4919D9336a059cbD5F4428E319d0F232F64d</code>
-        <button class="btn" type="button" id="donate-copy">Copy</button>
-      </div>
-      <p class="donate-meta">Source: <span id="donate-source">…</span></p>
-      <div class="share-actions">
-        <a class="btn" id="donate-scan" href="https://scan.pulsechain.com/address/0x64fB4919D9336a059cbD5F4428E319d0F232F64d" target="_blank" rel="noopener">Explorer</a>
-        <button class="btn" type="button" id="close-donate">Close</button>
-      </div>
-    </div>
-  </dialog>
-
+  <script src="js/lightweight-charts.standalone.production.js" defer></script>
   <script src="js/donate.js" defer></script>
   <script src="js/live.js" defer></script>
 </body>

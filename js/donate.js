@@ -1,6 +1,7 @@
 /**
  * Hosted tip jar — Ed25519 verify + bunker fallback.
- * Same protocol as pulse-sandbox resolveDonate / ihelpmaybe.github.io/donate.json.
+ * Same protocol as Pulse Sandbox / ihelpmaybe.github.io/donate.json.
+ * No analytics. No outbound posts. LocalStorage only stores last seen donate.json date.
  */
 (() => {
   "use strict";
@@ -9,7 +10,6 @@
   const DONATE_PUBKEY_SPKI_B64 =
     "MCowBQYDK2VwAyEAL0vlzfs/pP7qrgq3K61S1MisC0YCCSTJuiOrrVXlw2w=";
 
-  /** Fallback = project-tip-jar (bunker #2) from donation-addresses.json */
   const FALLBACK = {
     label: "Tip jar (PLS / PulseChain)",
     address: "0x64fB4919D9336a059cbD5F4428E319d0F232F64d",
@@ -20,7 +20,6 @@
   const SEEN_KEY = "ihmb-donate-updated";
   const MAX_FUTURE_DAYS = 2;
 
-  /** @type {{ label: string, address: string, source: "remote"|"fallback" }} */
   let current = { ...FALLBACK, source: "fallback" };
 
   function b64ToU8(b64) {
@@ -79,6 +78,8 @@
       const res = await fetch(DONATE_JSON_URL, {
         signal: ctrl.signal,
         cache: "no-store",
+        credentials: "omit",
+        referrerPolicy: "no-referrer",
       });
       if (!res.ok) return { ...FALLBACK, source: "fallback" };
       const data = await res.json();
@@ -101,15 +102,10 @@
     }
   }
 
-  function shortAddr(a) {
-    return a.slice(0, 6) + "…" + a.slice(-4);
-  }
-
   function paint() {
     const label = document.getElementById("donate-label");
     const addr = document.getElementById("donate-address");
     const src = document.getElementById("donate-source");
-    const btn = document.getElementById("donate-copy");
     const scan = document.getElementById("donate-scan");
     if (label) label.textContent = current.label;
     if (addr) {
@@ -118,20 +114,14 @@
     }
     if (src) {
       src.textContent =
-        current.source === "remote"
-          ? "signed donate.json"
-          : "bunker fallback";
+        current.source === "remote" ? "signed donate.json" : "bunker fallback";
     }
-    if (btn) btn.dataset.address = current.address;
-    if (scan) {
-      scan.href = "https://scan.pulsechain.com/address/" + current.address;
-    }
+    if (scan) scan.href = "https://scan.pulsechain.com/address/" + current.address;
   }
 
   async function copyDonate() {
-    const a = current.address;
     try {
-      await navigator.clipboard.writeText(a);
+      await navigator.clipboard.writeText(current.address);
       const btn = document.getElementById("donate-copy");
       if (btn) {
         const prev = btn.textContent;
@@ -141,44 +131,19 @@
         }, 1200);
       }
     } catch {
-      window.prompt("Copy donation address", a);
+      window.prompt("Copy donation address", current.address);
     }
   }
 
-  function openDonate() {
-    document.getElementById("donate-dialog")?.showModal();
-  }
-
-  function wire() {
-    document.getElementById("open-donate")?.addEventListener("click", openDonate);
-    document.getElementById("donate-copy")?.addEventListener("click", copyDonate);
-    document.getElementById("close-donate")?.addEventListener("click", () => {
-      document.getElementById("donate-dialog")?.close();
-    });
-    document.getElementById("donate-dialog")?.addEventListener("click", (e) => {
-      if (e.target === document.getElementById("donate-dialog")) {
-        document.getElementById("donate-dialog").close();
-      }
-    });
-  }
-
   async function boot() {
-    wire();
+    document.getElementById("donate-copy")?.addEventListener("click", copyDonate);
     paint();
     current = await resolveDonate();
     paint();
   }
 
-  if (document.readyState === "loading") {
-    document.addEventListener("DOMContentLoaded", boot);
-  } else {
-    boot();
-  }
+  if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", boot);
+  else boot();
 
-  window.TBCDonate = {
-    get: () => ({ ...current }),
-    resolveDonate,
-    FALLBACK,
-    shortAddr,
-  };
+  window.TBCDonate = { get: () => ({ ...current }), resolveDonate, FALLBACK };
 })();
