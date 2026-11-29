@@ -118,14 +118,13 @@
   }
 
   async function copyDonate() {
+    const addr = document.getElementById("donate-address");
     try {
       await navigator.clipboard.writeText(current.address);
-      const btn = document.getElementById("donate-copy");
-      if (btn) {
-        const prev = btn.textContent;
-        btn.textContent = "Copied";
+      if (addr) {
+        addr.dataset.copied = "1";
         window.setTimeout(() => {
-          btn.textContent = prev;
+          delete addr.dataset.copied;
         }, 1200);
       }
     } catch {
@@ -134,7 +133,19 @@
   }
 
   async function boot() {
-    document.getElementById("donate-copy")?.addEventListener("click", copyDonate);
+    const addr = document.getElementById("donate-address");
+    if (addr) {
+      addr.setAttribute("role", "button");
+      addr.tabIndex = 0;
+      addr.title = "Click to copy";
+      addr.addEventListener("click", copyDonate);
+      addr.addEventListener("keydown", (e) => {
+        if (e.key === "Enter" || e.key === " ") {
+          e.preventDefault();
+          copyDonate();
+        }
+      });
+    }
     paint();
     current = await resolveDonate();
     paint();

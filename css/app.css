@@ -589,6 +589,10 @@ a {
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
+  cursor: pointer;
+}
+.foot-donate .donate-addr[data-copied="1"] {
+  border-color: color-mix(in srgb, var(--brand) 55%, transparent);
 }
 .foot-donate .donate-meta {
   margin: 0;
