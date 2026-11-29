@@ -160,48 +160,27 @@
   let candleSeries = null;
   let areaSeries = null;
   let drawRaf = 0;
-  let drawTimer = 0;
   let drawGen = 0;
   let lastDrawSig = "";
-  /** @type {HTMLElement | null} */
-  let drawPane = null;
+  let drawActive = false;
 
+  /** Wall-clock draw length — matches thebestchart.com feel. */
   const DRAW_MS = 4000;
 
   const $ = (id) => document.getElementById(id);
 
-  function plotPaneEl() {
-    const host = $("chart-host");
-    if (!host) return null;
-    const cells = host.querySelectorAll(".tv-lightweight-charts table tr:first-child > td");
-    // With a left price scale: [scale | main pane]
-    if (cells.length >= 2) return /** @type {HTMLElement} */ (cells[1]);
-    return /** @type {HTMLElement | null} */ (cells[0] || null);
-  }
-
-  function clearPaneClip() {
-    if (!drawPane) return;
-    drawPane.style.transition = "";
-    drawPane.style.clipPath = "";
-    drawPane = null;
-  }
-
   function stopDrawAnim() {
     drawGen += 1;
+    drawActive = false;
     if (drawRaf) {
       cancelAnimationFrame(drawRaf);
       drawRaf = 0;
     }
-    if (drawTimer) {
-      window.clearTimeout(drawTimer);
-      drawTimer = 0;
-    }
-    clearPaneClip();
   }
 
   /**
-   * Smooth left→right draw (~1.6s), same feel as thebestchart.com:
-   * paint full series, wipe-reveal the plot pane with clip-path.
+   * Smooth left→right draw over DRAW_MS.
+   * Fixed time window; points reveal linearly so a 4s draw is always ~4s.
    */
   function drawLineLeftToRight(points) {
     if (!areaSeries || !chart || !points.length) return;
@@ -212,7 +191,6 @@
     const to = points[n - 1].time;
 
     areaSeries.applyOptions({ lastValueVisible: false, priceLineVisible: false });
-    areaSeries.setData(points);
     try {
       chart.timeScale().setVisibleRange({ from, to });
     } catch (_) {
@@ -220,45 +198,29 @@
     }
 
     if (n === 1) {
+      areaSeries.setData(points);
       areaSeries.applyOptions({ lastValueVisible: true, priceLineVisible: true });
       return;
     }
 
-    const pane = plotPaneEl();
-    if (pane) {
-      drawPane = pane;
-      pane.style.transition = "none";
-      pane.style.clipPath = "inset(0 100% 0 0)";
-      void pane.offsetWidth;
-      drawRaf = requestAnimationFrame(() => {
-        if (gen !== drawGen) return;
-        drawRaf = 0;
-        pane.style.transition = `clip-path ${DRAW_MS}ms cubic-bezier(0.22, 0.82, 0.28, 1)`;
-        pane.style.clipPath = "inset(0 0% 0 0)";
-      });
-      drawTimer = window.setTimeout(() => {
-        if (gen !== drawGen) return;
-        drawTimer = 0;
-        clearPaneClip();
-        areaSeries.applyOptions({ lastValueVisible: true, priceLineVisible: true });
-      }, DRAW_MS + 40);
-      return;
-    }
-
-    // Fallback: dense linear reveal if pane DOM missing
+    drawActive = true;
     const t0 = performance.now();
-    areaSeries.setData([points[0]]);
+    areaSeries.setData(points.slice(0, 1));
+
     function frame(now) {
       if (gen !== drawGen) return;
       const u = Math.min(1, (now - t0) / DRAW_MS);
-      const eased = u * u * (3 - 2 * u); // smoothstep
-      const count = Math.max(1, Math.round(eased * (n - 1)) + 1);
+      // gentle ease-in-out, still spans the full 4s
+      const eased = u < 0.5 ? 2 * u * u : 1 - Math.pow(-2 * u + 2, 2) / 2;
+      const count = Math.max(1, Math.min(n, Math.round(eased * (n - 1)) + 1));
       areaSeries.setData(points.slice(0, count));
-      if (u < 1) drawRaf = requestAnimationFrame(frame);
-      else {
+      if (u < 1) {
+        drawRaf = requestAnimationFrame(frame);
+      } else {
         areaSeries.setData(points);
         areaSeries.applyOptions({ lastValueVisible: true, priceLineVisible: true });
         drawRaf = 0;
+        drawActive = false;
       }
     }
     drawRaf = requestAnimationFrame(frame);
@@ -842,8 +804,9 @@
     if (sig !== lastDrawSig) {
       lastDrawSig = sig;
       drawLineLeftToRight(pctBars);
+    } else if (drawActive) {
+      // Dex refresh mid-draw used to kill the 4s wipe — leave it alone
     } else {
-      stopDrawAnim();
       areaSeries.setData(pctBars);
       try {
         chart.timeScale().setVisibleRange({
