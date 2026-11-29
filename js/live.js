@@ -166,7 +166,7 @@
   /** @type {HTMLElement | null} */
   let drawPane = null;
 
-  const DRAW_MS = 1600;
+  const DRAW_MS = 4000;
 
   const $ = (id) => document.getElementById(id);
 
