@@ -431,22 +431,45 @@
   }
 
   const LS_PREFIX = "tbc-candles-v9:";
+  const LS_FALLBACKS = [
+    "tbc-candles-v9:",
+    "tbc-candles-v8:",
+    "tbc-candles-v7:",
+    "tbc-candles-v6:",
+    "tbc-candles-v5:",
+    "tbc-candles-v4:",
+  ];
+
+  /** One Gecko history walk at a time — parallel tab loads were 429ing everything but HEX. */
+  let geckoChain = Promise.resolve();
+  function withGeckoLock(fn) {
+    const run = geckoChain.then(fn, fn);
+    geckoChain = run.then(
+      () => undefined,
+      () => undefined
+    );
+    return run;
+  }
 
   function loadStoredCandles(assetKey) {
-    try {
-      const raw = localStorage.getItem(LS_PREFIX + assetKey);
-      if (!raw) return null;
-      const parsed = JSON.parse(raw);
-      if (!parsed || !Array.isArray(parsed.days)) return null;
-      if (!isRealCandleSource(parsed.candleSource)) return null;
-      if (!isDenseDays(parsed.days)) {
-        localStorage.removeItem(LS_PREFIX + assetKey);
-        return null;
+    for (const prefix of LS_FALLBACKS) {
+      try {
+        const raw = localStorage.getItem(prefix + assetKey);
+        if (!raw) continue;
+        const parsed = JSON.parse(raw);
+        if (!parsed || !Array.isArray(parsed.days)) continue;
+        if (!isRealCandleSource(parsed.candleSource)) continue;
+        if (!isDenseDays(parsed.days)) {
+          if (prefix === LS_PREFIX) localStorage.removeItem(prefix + assetKey);
+          continue;
+        }
+        if (prefix !== LS_PREFIX) saveStoredCandles(assetKey, parsed);
+        return parsed;
+      } catch {
+        /* try next */
       }
-      return parsed;
-    } catch {
-      return null;
     }
+    return null;
   }
 
   function saveStoredCandles(assetKey, payload) {
@@ -539,6 +562,7 @@
         // Gecko often returns ~180/page, not 1000 — keep walking older until stuck
         if (!oldest || oldest === beforeTs || byT.size === sizeBefore) break;
         beforeTs = oldest;
+        await sleep(400);
       }
       const series = [...byT.values()].sort((a, b) => a.t - b.t);
       if (series.length && seriesMatchesQuote(series, priceUsd)) {
@@ -603,8 +627,21 @@
     return days.slice(Math.max(0, i));
   }
 
+  function clearChartSeries() {
+    stopReveal();
+    lastRevealSig = "";
+    lastPinBars = 0;
+    try {
+      candleSeries?.setData([]);
+      areaSeries?.setData([]);
+    } catch (_) {
+      /* chart not ready */
+    }
+  }
+
   function clearUi(asset) {
     setAssetTheme(asset.theme);
+    clearChartSeries();
     setText("brand-subtitle", asset.subtitle);
     setText("asset-price-label", asset.label);
     setText("top-price", "—");
@@ -1050,6 +1087,12 @@
         candleSource: prev?.candleSource || "",
         candlesAt: prev?.candlesAt || 0,
       });
+      // Keep loading chrome — never leave the previous asset's line on the canvas
+      if (current === assetKey) {
+        clearChartSeries();
+        setText("chart-title", `${asset.label} · LOADING`);
+        setText("chart-kicker", "LOADING DAILY HISTORY");
+      }
       return;
     }
     const days = prev.days;
@@ -1063,7 +1106,7 @@
       candlesAt: prev.candlesAt || 0,
     };
     cache.set(assetKey, payload);
-    apply(assetKey, payload);
+    if (current === assetKey) apply(assetKey, payload);
   }
 
   async function enrichCandles(assetKey, quote) {
@@ -1078,14 +1121,21 @@
       Date.now() - prev.candlesAt < CANDLE_TTL_MS &&
       isDenseDays(prev.days)
     ) {
+      if (current === assetKey) apply(assetKey, { ...prev, quote });
       return;
     }
 
     candleInflight.add(key);
     try {
-      const got = await loadCandlesForMode(asset, quote.priceUsd);
-      if (current !== assetKey) return;
-      if (!got.days.length) return;
+      const got = await withGeckoLock(() => loadCandlesForMode(asset, quote.priceUsd));
+      if (!got.days.length) {
+        if (current === assetKey) {
+          clearChartSeries();
+          setStatus(`Waiting on daily candles for ${asset.label}…`, "loading");
+          setText("chart-title", `${asset.label} · WAITING ON CANDLES`);
+        }
+        return;
+      }
 
       const days =
         got.days.length >= (prev?.days?.length || 0)
@@ -1102,9 +1152,10 @@
         candlesAt: Date.now(),
         candleSource: got.source || "gecko",
       };
+      // Always keep the bag even if the user already switched tabs
       cache.set(assetKey, payload);
       saveStoredCandles(assetKey, payload);
-      apply(assetKey, payload);
+      if (current === assetKey) apply(assetKey, payload);
     } finally {
       candleInflight.delete(key);
     }
@@ -1118,6 +1169,8 @@
     current = assetKey;
     markTabs(assetKey);
     writeAssetToUrl(assetKey);
+    // Drop previous asset’s line immediately so HEX can’t paint over PLS/etc.
+    clearChartSeries();
     let cached = cache.get(assetKey);
     if (!cached) {
       const stored = loadStoredCandles(assetKey);
