@@ -123,6 +123,22 @@
       logo: "assets/hex-3d-token-v5.webp",
       dexUrl: "https://dexscreener.com/pulsechain/0xe8b0d62468802924662a21c8c666a2fec97affe6",
     },
+    ProveX: {
+      symbol: "PRVX",
+      label: "ProveX",
+      subtitle: "PROVEX · FROM THE BOTTOM",
+      token: "0xf6f8db0aba00007681f8faf16a0fda1c9b030b11",
+      pool: "0x7f681a5ad615238357ba148c281e2eaefd2de55a",
+      chain: "pulsechain",
+      upCopy: "PROVEX IS UP",
+      downCopy: "PROVEX IS DOWN",
+      shareTitleUp: "PROVEX IS UP",
+      shareTitleDown: "PROVEX IS DOWN",
+      tagline: "FROM THE BOTTOM",
+      theme: "hex",
+      logo: "assets/hex-3d-token-v5.webp",
+      dexUrl: "https://dexscreener.com/pulsechain/0x7f681a5ad615238357ba148c281e2eaefd2de55a",
+    },
   };
 
   let current = "HEX";
