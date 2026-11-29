@@ -445,14 +445,14 @@
     return Math.min(p.c, Number.isFinite(low) && low > 0 ? low : p.c);
   }
 
-  /** Index of the local bottom (last print of the series min) — chart left edge. */
+  /** First print of the series ATL — left edge of the climb. */
   function findBottomIndex(series) {
     let bestI = 0;
     let best = Infinity;
     for (let i = 0; i < series.length; i++) {
       const v = barFloor(series[i]);
       if (!(v > 0)) continue;
-      if (v <= best) {
+      if (v < best) {
         best = v;
         bestI = i;
       }
@@ -460,7 +460,10 @@
     return bestI;
   }
 
-  /** Daily climb only — left edge = local bottom, right edge = now. */
+  /**
+   * Full daily history pulled upstream; chart shows from that ATL → now.
+   * Left edge = lowest point; Y = % above that low.
+   */
   function chartBars(payload) {
     const days = payload.days || [];
     if (!days.length) return [];
@@ -690,11 +693,14 @@
     if (typeof areaSeries.setMarkers === "function") areaSeries.setMarkers([]);
     if (typeof candleSeries.setMarkers === "function") candleSeries.setMarkers([]);
 
-    // From-bottom % — left edge is 0%, no label clutter
-    const pctBars = bars.map((p, i) => ({
-      time: p.t,
-      value: i === 0 ? 0 : ((p.c / bottom) - 1) * 100,
-    }));
+    // % above the series ATL — day 0 is the low (0%), then closes vs that low
+    const pctBars = bars.map((p, i) => {
+      const px = i === 0 ? bottom : p.c;
+      return {
+        time: p.t,
+        value: ((px / bottom) - 1) * 100,
+      };
+    });
     const maxPct = Math.max(1, ...pctBars.map((p) => p.value));
 
     candleSeries.applyOptions({ visible: false });
@@ -705,6 +711,11 @@
       bottomColor: c.bottomColor,
       crosshairMarkerBorderColor: c.marker,
       priceLineColor: c.lineColor,
+      priceFormat: {
+        type: "custom",
+        formatter: (v) => fmtPct(v, 0),
+        minMove: 0.01,
+      },
       autoscaleInfoProvider: () => ({
         priceRange: {
           minValue: 0,
@@ -714,8 +725,8 @@
     });
     areaSeries.setData(pctBars);
 
-    setText("chart-kicker", `FROM THE BOTTOM · DAILY · ${srcTag}`);
-    setText("chart-title", `${asset.label} · FROM THE BOTTOM`);
+    setText("chart-kicker", `FROM THE LOW · DAILY % · ${srcTag}`);
+    setText("chart-title", `${asset.label} · FROM THE LOW`);
 
     chart.timeScale().fitContent();
 
