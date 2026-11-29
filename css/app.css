@@ -141,13 +141,13 @@ body[data-theme="pdai"] {
 }
 html[data-theme="pcock"],
 body[data-theme="pcock"] {
-  --brand: #ffe14d;
-  --brand-soft: rgba(255, 225, 77, 0.45);
+  --brand: #e8eef8;
+  --brand-soft: rgba(232, 238, 248, 0.4);
   background:
-    radial-gradient(1100px 760px at -8% 10%, rgba(255, 225, 77, 0.4), transparent 62%),
-    radial-gradient(900px 640px at 92% 0%, rgba(160, 110, 0, 0.75), transparent 68%),
-    radial-gradient(720px 520px at 50% 100%, rgba(30, 20, 0, 0.6), transparent 70%),
-    linear-gradient(132deg, #d4a010 0%, #6a4a00 48%, #1a1200 100%) !important;
+    radial-gradient(1100px 760px at -8% 10%, rgba(200, 210, 230, 0.28), transparent 62%),
+    radial-gradient(900px 640px at 92% 0%, rgba(40, 50, 70, 0.85), transparent 68%),
+    radial-gradient(720px 520px at 50% 100%, rgba(8, 10, 16, 0.7), transparent 70%),
+    linear-gradient(132deg, #4a5568 0%, #1e2430 48%, #0a0c12 100%) !important;
   background-attachment: fixed !important;
 }
 html[data-theme="meme"],

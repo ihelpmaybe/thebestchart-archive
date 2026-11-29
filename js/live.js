@@ -784,11 +784,11 @@
     }
     if (theme === "pcock") {
       return {
-        lineColor: "#ffe14d",
-        topColor: "rgba(255, 225, 77, 0.45)",
-        bottomColor: "rgba(200, 140, 0, 0.04)",
-        marker: "#fff6b0",
-        meta: "#5a3a00",
+        lineColor: "#e8eef8",
+        topColor: "rgba(232, 238, 248, 0.4)",
+        bottomColor: "rgba(200, 210, 230, 0.04)",
+        marker: "#ffffff",
+        meta: "#1e2430",
       };
     }
     if (theme === "meme") {
@@ -1210,13 +1210,13 @@
     }
     if (theme === "pcock") {
       return {
-        g0: "#1a1200",
-        g1: "#a07800",
-        g2: "#ffe14d",
-        accent: "#fff6b0",
-        up: "#ffe14d",
-        down: "#ffe14d",
-        glass: "rgba(40, 28, 0, 0.5)",
+        g0: "#0a0c12",
+        g1: "#4a5568",
+        g2: "#e8eef8",
+        accent: "#ffffff",
+        up: "#e8eef8",
+        down: "#e8eef8",
+        glass: "rgba(20, 24, 32, 0.55)",
       };
     }
     if (theme === "meme") {
