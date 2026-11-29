@@ -162,6 +162,7 @@
   let chart = null;
   let candleSeries = null;
   let areaSeries = null;
+  let bottomPriceLine = null;
 
   const $ = (id) => document.getElementById(id);
 
@@ -551,7 +552,8 @@
       leftPriceScale: {
         visible: true,
         borderVisible: false,
-        scaleMargins: { top: 0.08, bottom: 0.08 },
+        // Keep 0% / THE BOTTOM near the visual floor
+        scaleMargins: { top: 0.1, bottom: 0.02 },
       },
       rightPriceScale: {
         visible: false,
@@ -684,7 +686,7 @@
           ? "GECKO"
           : "DEX";
 
-    if (!bars.length) {
+    if (!bars.length || !(bottom > 0)) {
       candleSeries.setData([]);
       areaSeries.setData([]);
       setText("chart-title", `${asset.label} · WAITING ON CANDLES`);
@@ -693,6 +695,17 @@
 
     setAssetTheme(asset.theme);
     const c = brandChartColors(asset.theme);
+
+    if (bottomPriceLine && areaSeries) {
+      try {
+        areaSeries.removePriceLine(bottomPriceLine);
+      } catch (_) {
+        /* already gone */
+      }
+      bottomPriceLine = null;
+    }
+    if (typeof areaSeries.setMarkers === "function") areaSeries.setMarkers([]);
+    if (typeof candleSeries.setMarkers === "function") candleSeries.setMarkers([]);
 
     if (chartMode === "usd") {
       candleSeries.applyOptions({
@@ -703,20 +716,51 @@
         borderDownColor: c.lineColor,
         wickUpColor: c.marker,
         wickDownColor: c.marker,
+        autoscaleInfoProvider: undefined,
       });
       areaSeries.applyOptions({ visible: false });
+      // First bar pinned to the local bottom print so the left edge is the low
       candleSeries.setData(
-        bars.map((p) => ({
-          time: p.t,
-          open: p.o ?? p.c,
-          high: p.h ?? p.c,
-          low: p.l ?? p.c,
-          close: p.c,
-        }))
+        bars.map((p, i) => {
+          if (i === 0) {
+            return {
+              time: p.t,
+              open: bottom,
+              high: Math.max(p.h ?? p.c, bottom),
+              low: bottom,
+              close: bottom,
+            };
+          }
+          return {
+            time: p.t,
+            open: p.o ?? p.c,
+            high: p.h ?? p.c,
+            low: p.l ?? p.c,
+            close: p.c,
+          };
+        })
       );
-      setText("chart-kicker", `LIVE USD · DAILY · ATL → NOW · ${srcTag}`);
-      setText("chart-title", `${asset.label} · ALL-TIME LOW TO NOW`);
+      if (typeof candleSeries.setMarkers === "function") {
+        candleSeries.setMarkers([
+          {
+            time: bars[0].t,
+            position: "belowBar",
+            color: c.marker,
+            shape: "circle",
+            text: "THE BOTTOM",
+          },
+        ]);
+      }
+      setText("chart-kicker", `LIVE USD · DAILY · FROM THE BOTTOM · ${srcTag}`);
+      setText("chart-title", `${asset.label} · FROM THE BOTTOM`);
     } else {
+      // From-bottom %: left edge is always 0% (THE BOTTOM), then climb
+      const pctBars = bars.map((p, i) => ({
+        time: p.t,
+        value: i === 0 ? 0 : ((p.c / bottom) - 1) * 100,
+      }));
+      const maxPct = Math.max(1, ...pctBars.map((p) => p.value));
+
       candleSeries.applyOptions({ visible: false });
       areaSeries.applyOptions({
         visible: true,
@@ -725,15 +769,36 @@
         bottomColor: c.bottomColor,
         crosshairMarkerBorderColor: c.marker,
         priceLineColor: c.lineColor,
+        autoscaleInfoProvider: () => ({
+          priceRange: {
+            minValue: 0,
+            maxValue: maxPct * 1.08,
+          },
+        }),
       });
-      areaSeries.setData(
-        bars.map((p) => ({
-          time: p.t,
-          value: ((p.c / bottom) - 1) * 100,
-        }))
-      );
-      setText("chart-kicker", `FROM ALL-TIME LOW · DAILY · ${srcTag}`);
-      setText("chart-title", `${asset.label} · ALL-TIME LOW TO NOW`);
+      areaSeries.setData(pctBars);
+
+      bottomPriceLine = areaSeries.createPriceLine({
+        price: 0,
+        color: "rgba(255,255,255,0.55)",
+        lineWidth: 1,
+        lineStyle: 2,
+        axisLabelVisible: true,
+        title: "THE BOTTOM",
+      });
+      if (typeof areaSeries.setMarkers === "function") {
+        areaSeries.setMarkers([
+          {
+            time: bars[0].t,
+            position: "belowBar",
+            color: c.marker,
+            shape: "circle",
+            text: "THE BOTTOM",
+          },
+        ]);
+      }
+      setText("chart-kicker", `FROM THE BOTTOM · DAILY · ${srcTag}`);
+      setText("chart-title", `${asset.label} · FROM THE BOTTOM`);
     }
 
     chart.timeScale().fitContent();
@@ -743,7 +808,7 @@
     const proof = $("chart-proof");
     if (proof) {
       proof.innerHTML =
-        `${bars.length} daily bars · from local bottom → now · last ${fmtPrice(last?.c)} @ ${when} · ` +
+        `${bars.length} daily bars · starts at THE BOTTOM (0%) · last ${fmtPrice(last?.c)} @ ${when} · ` +
         `Dex spot ${fmtPrice(quote.priceUsd)} · ` +
         `<a href="${quote.url || asset.dexUrl}" target="_blank" rel="noopener noreferrer">verify on DexScreener</a>`;
     }
