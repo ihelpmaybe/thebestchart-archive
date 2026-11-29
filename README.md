@@ -18,3 +18,10 @@ npx --yes serve .
 
 ## Not affiliated
 Not affiliated with the original THEBESTCHART.COM operators. Preserved for historical/reference use after the site closed.
+
+## Share cards (operator screenshots)
+Saved under `assets/share-cards/` — the site’s X/share graphics:
+- HEX “IS UP” / TODAY move
+- PLS “IS PULSING” + from-bottom multiple
+- pCOCK 24H live daily move
+Each ends with **SHARED VIA THEBESTCHART.COM**.
