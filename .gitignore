@@ -1,0 +1,6 @@
+__pycache__/
+_*.bin
+_*.js
+_*.json
+_*.py
+tools/_smoke_json.py

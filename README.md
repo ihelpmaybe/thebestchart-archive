@@ -4,13 +4,13 @@ Live HEX / PulseChain from-the-bottom dashboard.
 
 ## Privacy
 - **No analytics, pixels, accounts, or wallets collected**
-- Only public GETs: DexScreener, GeckoTerminal, signed `donate.json`
+- Only public GETs: DexScreener, signed `donate.json`
 - `credentials: omit` · `referrerPolicy: no-referrer`
 - LocalStorage: last-seen donate.json date only (anti-replay)
 
 ## Live
 - Prices: DexScreener
-- Chart: TradingView Lightweight Charts + GeckoTerminal OHLCV
+- Chart: TradingView Lightweight Charts + DexScreener daily bars
 - Tip jar: signed donate.json → bunker `0x64fB…F64d` (footer)
 
 ## Run

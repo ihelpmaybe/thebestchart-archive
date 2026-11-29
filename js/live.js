@@ -1,15 +1,14 @@
 /**
- * Live from-the-bottom chart — DexScreener primary, GeckoTerminal candle backup.
+ * Live from-the-bottom chart — DexScreener quotes + DexScreener daily candles.
  * No analytics. No wallets collected. Public market GETs only.
  */
 (() => {
   "use strict";
 
   const TARGET_MULTIPLE = 10000;
-  const OHLCV_DAY_PAGE = 1000; // Gecko page size
-  const OHLCV_DAY_PAGES = 6; // up to ~6000 daily bars ≈ ATL history
   const REFRESH_MS = 45_000;
   const CANDLE_TTL_MS = 5 * 60_000;
+  const DEX_DAILY_VER = "10";
   const SITE = "ihelpmaybe.github.io";
   const ASSETS = {
     HEX: {
@@ -19,6 +18,7 @@
       token: "0x2b591e99afe9f32eaa6214f7b7629768c40eeb39",
       pool: "0xf1f4ee610b2babb05c635f726ef8b0c568c8dc65",
       chain: "pulsechain",
+      ammId: "uniswap",
       upCopy: "HEX IS UP",
       downCopy: "HEX IS DOWN",
       shareTitleUp: "HEX IS UP",
@@ -35,6 +35,7 @@
       token: "0x57fde0a71132198bbec939b98976993d8d89d225",
       pool: "0xf0ea3efe42c11c8819948ec2d3179f4084863d3f",
       chain: "pulsechain",
+      ammId: "uniswap",
       upCopy: "eHEX IS CLIMBING",
       downCopy: "eHEX IS COOLING",
       shareTitleUp: "eHEX IS CLIMBING",
@@ -51,8 +52,7 @@
       token: "0xa1077a294dde1b09bb078844df40758a5d0f9a27",
       pool: "0xe56043671df55de5cdf8459710433c10324de0ae",
       chain: "pulsechain",
-      // Gecko treats DAI as pool base on this pair — WPLS is quote
-      ohlcvSide: "quote",
+      ammId: "uniswap",
       upCopy: "PLS IS PULSING",
       downCopy: "PLS IS COOLING",
       shareTitleUp: "PLS IS PULSING",
@@ -69,6 +69,7 @@
       token: "0x95b303987a60c71504d99aa1b13b4da07b0790ab",
       pool: "0x1b45b9148791d3a104184cd5dfe5ce57193a3ee9",
       chain: "pulsechain",
+      ammId: "uniswap",
       upCopy: "PLSX IS UP",
       downCopy: "PLSX IS DOWN",
       shareTitleUp: "PLSX IS UP",
@@ -85,6 +86,7 @@
       token: "0x2fa878ab3f87cc1c9737fc071108f904c0b0c95d",
       pool: "0xf808bb6265e9ca27002c0a04562bf50d4fe37eaa",
       chain: "pulsechain",
+      ammId: "uniswap",
       upCopy: "INC IS UP",
       downCopy: "INC IS DOWN",
       shareTitleUp: "INC IS UP",
@@ -101,6 +103,7 @@
       token: "0x75c84ca7ec3f14e4f53acabf6edd628cd1b22bc1",
       pool: "0x25687d10560849173d3bcce0f67ec930517f35d4",
       chain: "pulsechain",
+      ammId: "uniswap",
       upCopy: "pDAI IS UP",
       downCopy: "pDAI IS DOWN",
       shareTitleUp: "pDAI IS UP",
@@ -118,6 +121,7 @@
       // Main WPLS pair (DexScreener face) — not the thinner secondary pool
       pool: "0x03250e1f707e9fb1cd41b8c2696c0e8eab5b42de",
       chain: "pulsechain",
+      ammId: "uniswap",
       upCopy: "pCOCK IS UP",
       downCopy: "pCOCK IS DOWN",
       shareTitleUp: "pCOCK IS UP",
@@ -134,6 +138,7 @@
       token: "0xf6f8db0aba00007681f8faf16a0fda1c9b030b11",
       pool: "0x7f681a5ad615238357ba148c281e2eaefd2de55a",
       chain: "pulsechain",
+      ammId: "uniswap",
       upCopy: "PRVX IS PROVING IT",
       downCopy: "PRVX IS PROVING PATIENCE",
       shareTitleUp: "PRVX IS PROVING IT",
@@ -141,8 +146,6 @@
       tagline: "THE PROOF FROM THE LOW",
       cycleKicker: "PRVX PROOF METER",
       theme: "provex",
-      // Pair is PRVX/eUSDC — Gecko base is the stable; PRVX is quote
-      ohlcvSide: "quote",
       logo: "assets/hex-3d-token-v5.webp",
       dexUrl: "https://dexscreener.com/pulsechain/0x7f681a5ad615238357ba148c281e2eaefd2de55a",
     },
@@ -202,14 +205,13 @@
     clearRevealClip();
   }
 
-  /** First bar flush left, last bar flush right — every paint. */
+  /** First bar flush left, last bar flush right — once per paint, not in a pin storm. */
   function pinSeriesToEdges(barCount) {
     if (!chart || !(barCount > 0)) return;
     lastPinBars = barCount;
     const ts = chart.timeScale();
     const w = Math.max(1, ts.width() || $("chart-host")?.clientWidth || 1);
     const span = Math.max(1, barCount - 1);
-    // Few bars (PLSX = 5 from ATL) otherwise sit as a short stub mid/right of the pane.
     ts.applyOptions({
       fixLeftEdge: true,
       fixRightEdge: true,
@@ -242,31 +244,24 @@
       return;
     }
 
-    pinSeriesToEdges(barCount);
-
     revealActive = true;
     revealPane = pane;
     areaSeries.applyOptions({ lastValueVisible: false, priceLineVisible: false });
 
-    // Hide plot; left % scale stays visible. Wipe always begins at pane left (0).
     pane.style.transition = "none";
     pane.style.clipPath = "inset(0 100% 0 0)";
     void pane.offsetWidth;
 
     requestAnimationFrame(() => {
-      requestAnimationFrame(() => {
-        if (gen !== revealGen) return;
-        pinSeriesToEdges(barCount);
-        pane.style.transition = `clip-path ${REVEAL_MS}ms linear`;
-        pane.style.clipPath = "inset(0 0% 0 0)";
-      });
+      if (gen !== revealGen) return;
+      pane.style.transition = `clip-path ${REVEAL_MS}ms linear`;
+      pane.style.clipPath = "inset(0 0% 0 0)";
     });
 
     revealTimer = window.setTimeout(() => {
       if (gen !== revealGen) return;
       revealTimer = 0;
       clearRevealClip();
-      pinSeriesToEdges(barCount);
       areaSeries.applyOptions({ lastValueVisible: true, priceLineVisible: true });
       revealActive = false;
     }, REVEAL_MS + 60);
@@ -371,11 +366,15 @@
       change6h: Number(pc.h6),
       change24h: Number(pc.h24),
       url: pair.url || asset.dexUrl,
+      pairAddress: pair.pairAddress || asset.pool,
+      quoteTokenAddress: pair.quoteToken?.address || "",
+      baseTokenAddress: pair.baseToken?.address || "",
+      ammId: asset.ammId || "uniswap",
       source: "dexscreener",
     };
   }
 
-  /** Coarse path from Dex % windows — instant chart, no Gecko wait. */
+  /** Coarse path from Dex % windows — instant sketch while daily bars load. */
   function sparkFromDex(quote) {
     const p = quote.priceUsd;
     if (!Number.isFinite(p) || p <= 0) return [];
@@ -400,20 +399,6 @@
     return out;
   }
 
-  function mapOhlcv(list) {
-    return list
-      .map((row) => ({
-        t: row[0],
-        o: Number(row[1]),
-        h: Number(row[2]),
-        l: Number(row[3]),
-        c: Number(row[4]),
-        v: Number(row[5]),
-      }))
-      .filter((p) => Number.isFinite(p.c) && p.c > 0)
-      .reverse();
-  }
-
   function seriesMatchesQuote(series, priceUsd) {
     if (!series?.length || !Number.isFinite(priceUsd) || priceUsd <= 0) return false;
     const last = series[series.length - 1].c;
@@ -423,32 +408,27 @@
   }
 
   function isRealCandleSource(src) {
-    return src === "paprika" || src === "gecko";
+    return src === "dex";
   }
 
   function isDenseDays(series) {
     return (series?.length || 0) >= 14;
   }
 
-  const LS_PREFIX = "tbc-candles-v9:";
-  const LS_FALLBACKS = [
-    "tbc-candles-v9:",
-    "tbc-candles-v8:",
-    "tbc-candles-v7:",
-    "tbc-candles-v6:",
-    "tbc-candles-v5:",
-    "tbc-candles-v4:",
-  ];
+  const LS_PREFIX = "tbc-candles-v10:";
+  const LS_FALLBACKS = ["tbc-candles-v10:"];
 
-  /** One Gecko history walk at a time — parallel tab loads were 429ing everything but HEX. */
-  let geckoChain = Promise.resolve();
-  function withGeckoLock(fn) {
-    const run = geckoChain.then(fn, fn);
-    geckoChain = run.then(
-      () => undefined,
-      () => undefined
-    );
-    return run;
+  function scrubStaleCandleCache() {
+    try {
+      const drop = [];
+      for (let i = 0; i < localStorage.length; i++) {
+        const k = localStorage.key(i);
+        if (k && /^tbc-candles-v[0-9]+:/.test(k) && !k.startsWith(LS_PREFIX)) drop.push(k);
+      }
+      drop.forEach((k) => localStorage.removeItem(k));
+    } catch {
+      /* private mode */
+    }
   }
 
   function loadStoredCandles(assetKey) {
@@ -463,7 +443,6 @@
           if (prefix === LS_PREFIX) localStorage.removeItem(prefix + assetKey);
           continue;
         }
-        if (prefix !== LS_PREFIX) saveStoredCandles(assetKey, parsed);
         return parsed;
       } catch {
         /* try next */
@@ -490,106 +469,52 @@
     }
   }
 
-  function mapPaprikaRows(rows) {
-    if (!Array.isArray(rows)) return [];
-    return rows
-      .map((row) => {
-        const tOpen = row.time_open || row.timeOpen || row.timestamp;
-        const t = typeof tOpen === "number" ? tOpen : Math.floor(Date.parse(tOpen) / 1000);
-        return {
-          t,
-          o: Number(row.open),
-          h: Number(row.high),
-          l: Number(row.low),
-          c: Number(row.close),
-          v: Number(row.volume || 0),
-        };
-      })
+  function scaleBarsToUsd(bars, priceUsd) {
+    if (!bars.length || !Number.isFinite(priceUsd) || priceUsd <= 0) return [];
+    const last = bars[bars.length - 1].c;
+    if (!Number.isFinite(last) || last <= 0) return [];
+    const scale = priceUsd / last;
+    if (!Number.isFinite(scale) || scale <= 0) return [];
+    if (Math.abs(scale - 1) < 1e-9) return bars;
+    return bars.map((b) => ({
+      t: b.t,
+      o: b.o * scale,
+      h: b.h * scale,
+      l: b.l * scale,
+      c: b.c * scale,
+      v: b.v,
+    }));
+  }
+
+  async function loadDexDailyHistory(assetKey, quote) {
+    const data = await fetchJson(`data/dex-daily/${assetKey}.json?v=${DEX_DAILY_VER}`, {
+      tries: 2,
+      timeoutMs: 8000,
+    });
+    const raw = Array.isArray(data?.days) ? data.days : [];
+    const bars = raw
+      .map((p) => ({
+        t: Number(p.t),
+        o: Number(p.o),
+        h: Number(p.h),
+        l: Number(p.l),
+        c: Number(p.c),
+        v: 0,
+      }))
       .filter((p) => Number.isFinite(p.t) && Number.isFinite(p.c) && p.c > 0)
       .sort((a, b) => a.t - b.t);
+    return scaleBarsToUsd(bars, quote.priceUsd);
   }
 
-  /** DexPaprika first (keyless). Falls through on 402/403/empty. */
-  async function loadPaprikaOhlcv(asset, interval, start) {
-    const url =
-      `https://api.dexpaprika.com/networks/${asset.chain}/pools/${asset.pool}/ohlcv` +
-      `?start=${encodeURIComponent(start)}&interval=${encodeURIComponent(interval)}`;
-    const data = await fetchJson(url, { tries: 1, timeoutMs: 5000 });
-    const rows = Array.isArray(data) ? data : data?.data || data?.ohlcv || [];
-    return mapPaprikaRows(rows);
-  }
-
-  /** One Gecko OHLCV page. Optional beforeTs (unix sec) walks older history. */
-  async function loadGeckoOhlcvPage(asset, side, limit, beforeTs) {
-    let url =
-      `https://api.geckoterminal.com/api/v2/networks/${asset.chain}/pools/` +
-      `${asset.pool}/ohlcv/day?aggregate=1&limit=${limit}` +
-      `&currency=usd&token=${encodeURIComponent(side)}`;
-    if (beforeTs) url += `&before_timestamp=${beforeTs}`;
-    const data = await fetchJson(url, { tries: 2, timeoutMs: 12000 });
-    const list = data?.data?.attributes?.ohlcv_list;
-    if (!Array.isArray(list) || !list.length) return [];
-    return mapOhlcv(list);
-  }
-
-  /** Daily history only — page back until empty / cap so the left edge is the ATL. */
-  async function loadGeckoDailyHistory(asset, priceUsd) {
-    const preferred = asset.ohlcvSide || "base";
-    const sides = asset.ohlcvSide
-      ? [preferred]
-      : [preferred, preferred === "base" ? "quote" : "base"];
-
-    for (const side of sides) {
-      const byT = new Map();
-      let beforeTs = 0;
-      for (let page = 0; page < OHLCV_DAY_PAGES; page++) {
-        let chunk = [];
-        try {
-          chunk = await loadGeckoOhlcvPage(
-            asset,
-            side,
-            OHLCV_DAY_PAGE,
-            beforeTs || undefined
-          );
-        } catch (_) {
-          // Rate limit on later pages — keep the bars we already have
-          break;
-        }
-        if (!chunk.length) break;
-        const sizeBefore = byT.size;
-        for (const bar of chunk) byT.set(bar.t, bar);
-        const oldest = Math.min(...chunk.map((p) => p.t));
-        // Gecko often returns ~180/page, not 1000 — keep walking older until stuck
-        if (!oldest || oldest === beforeTs || byT.size === sizeBefore) break;
-        beforeTs = oldest;
-        await sleep(400);
-      }
-      const series = [...byT.values()].sort((a, b) => a.t - b.t);
-      if (series.length && seriesMatchesQuote(series, priceUsd)) {
-        asset.ohlcvSide = side;
-        return series;
-      }
+  async function loadCandlesForMode(assetKey, quote) {
+    let days = [];
+    try {
+      days = await loadDexDailyHistory(assetKey, quote);
+    } catch (_) {
+      days = [];
     }
-    return [];
-  }
-
-  /** Daily candles only. Gecko first (paged); Paprika fallback if empty. */
-  async function loadCandlesForMode(asset, priceUsd) {
-    let source = "";
-    let days = await loadGeckoDailyHistory(asset, priceUsd);
-    if (days.length) source = "gecko";
-
-    if (!days.length) {
-      try {
-        days = await loadPaprikaOhlcv(asset, "24h", "-24h");
-        if (!(days.length && seriesMatchesQuote(days, priceUsd))) days = [];
-        else source = "paprika";
-      } catch (_) {
-        days = [];
-      }
-    }
-
-    return { days, source };
+    if (!(days.length && seriesMatchesQuote(days, quote.priceUsd))) days = [];
+    return { days, source: days.length ? "dex" : "" };
   }
 
   function minClose(series) {
@@ -601,10 +526,12 @@
     return best < Infinity ? best : NaN;
   }
 
-  function barFloor(p) {
+  function barFloor(p, minClose) {
     const l = Number(p?.l);
-    if (l > 0) return l;
     const c = Number(p?.c);
+    // Dex first-print wicks can be garbage (pCOCK day-1 ~1% of real close).
+    if (l > 0 && minClose > 0 && l < minClose * 0.45) return c > 0 ? c : NaN;
+    if (l > 0) return l;
     return c > 0 ? c : NaN;
   }
 
@@ -637,7 +564,7 @@
       closeI >= series.length - 1 ||
       (last > 0 && closeFloor > 0 && last <= closeFloor * 1.01);
     if (!atCloseFloor) return closeI;
-    return findMinIndex(series, barFloor);
+    return findMinIndex(series, (p) => barFloor(p, closeFloor));
   }
 
   function resolveBottomPrice(series, bottomIndex) {
@@ -646,7 +573,7 @@
     const closeFloor = minClose(series);
     const atCloseFloor = last > 0 && closeFloor > 0 && last <= closeFloor * 1.01;
     if (atCloseFloor) {
-      const wick = barFloor(series[bottomIndex]);
+      const wick = barFloor(series[bottomIndex], closeFloor);
       return wick > 0 ? wick : closeFloor;
     }
     return closeFloor;
@@ -805,10 +732,17 @@
       priceFormat: PCT_PRICE_FORMAT,
     });
 
+    let resizeRaf = 0;
     const ro = new ResizeObserver(() => {
       if (!chart || !host) return;
-      chart.applyOptions({ width: host.clientWidth, height: host.clientHeight });
-      if (lastPinBars > 0) pinSeriesToEdges(lastPinBars);
+      if (resizeRaf) return;
+      resizeRaf = requestAnimationFrame(() => {
+        resizeRaf = 0;
+        if (!chart || !host) return;
+        chart.applyOptions({ width: host.clientWidth, height: host.clientHeight });
+        if (revealActive) return;
+        if (lastPinBars > 0) pinSeriesToEdges(lastPinBars);
+      });
     });
     ro.observe(host);
     chart.applyOptions({ width: host.clientWidth, height: Math.max(260, host.clientHeight) });
@@ -916,17 +850,21 @@
 
     const { bottom, quote, asset } = payload;
     const bars = chartBars(payload);
-    const srcTag =
-      payload.candleSource === "paprika"
-        ? "PAPRIKA"
-        : payload.candleSource === "gecko"
-          ? "GECKO"
-          : "DEX";
+    const srcTag = "DEX";
 
-    setAssetTheme(asset.theme);
-    const c = brandChartColors(asset.theme);
-    if (typeof areaSeries.setMarkers === "function") areaSeries.setMarkers([]);
-    if (typeof candleSeries.setMarkers === "function") candleSeries.setMarkers([]);
+    function writeChartChrome() {
+      setText("chart-kicker", `FROM THE LOW · DAILY % · ${srcTag}`);
+      setText("chart-title", `${asset.label} · FROM THE LOW`);
+      const last = bars[bars.length - 1];
+      const when = last ? new Date(last.t * 1000).toISOString().replace("T", " ").slice(0, 16) + "Z" : "—";
+      const proof = $("chart-proof");
+      if (proof) {
+        proof.innerHTML =
+          `${bars.length} daily bars from the low · last ${fmtPrice(last?.c)} @ ${when} · ` +
+          `Dex spot ${fmtPrice(quote.priceUsd)} · ` +
+          `<a href="${quote.url || asset.dexUrl}" target="_blank" rel="noopener noreferrer">verify on DexScreener</a>`;
+      }
+    }
 
     // HARD: bar 0 = 0% (the bottom). Later bars = % above that close. Never start mid/high.
     const pctBars =
@@ -947,7 +885,19 @@
     }
 
     const scaleMax = Math.max(1, maxPct);
-    const sig = `${asset.label}|${bars[0].t}|${bars[bars.length - 1].t}|${bars.length}|${bottom}`;
+    const sig = `${asset.label}|${bars[0].t}|${bars[bars.length - 1].t}|${bars.length}`;
+    const sameWindow = sig === lastRevealSig;
+
+    // Quote ticks / enrich must not restart the wipe or re-pin mid-draw (that's the stutter).
+    if (sameWindow && revealActive) {
+      writeChartChrome();
+      return;
+    }
+
+    setAssetTheme(asset.theme);
+    const c = brandChartColors(asset.theme);
+    if (typeof areaSeries.setMarkers === "function") areaSeries.setMarkers([]);
+    if (typeof candleSeries.setMarkers === "function") candleSeries.setMarkers([]);
 
     candleSeries.applyOptions({ visible: false });
     areaSeries.applyOptions({
@@ -968,33 +918,17 @@
         },
       }),
     });
-    // Paint the full final chart first (scale + %), then wipe-reveal the line only
     areaSeries.setData(pctBars);
     pinSeriesToEdges(pctBars.length);
-    requestAnimationFrame(() => pinSeriesToEdges(pctBars.length));
 
-    if (sig !== lastRevealSig) {
+    if (!sameWindow) {
       lastRevealSig = sig;
       revealLineLeftToRight(pctBars.length);
-    } else if (revealActive) {
-      // mid-wipe refresh — do not interrupt
     } else {
-      pinSeriesToEdges(pctBars.length);
       areaSeries.applyOptions({ lastValueVisible: true, priceLineVisible: true });
     }
 
-    setText("chart-kicker", `FROM THE LOW · DAILY % · ${srcTag}`);
-    setText("chart-title", `${asset.label} · FROM THE LOW`);
-
-    const last = bars[bars.length - 1];
-    const when = last ? new Date(last.t * 1000).toISOString().replace("T", " ").slice(0, 16) + "Z" : "—";
-    const proof = $("chart-proof");
-    if (proof) {
-      proof.innerHTML =
-        `${bars.length} daily bars from the low · last ${fmtPrice(last?.c)} @ ${when} · ` +
-        `Dex spot ${fmtPrice(quote.priceUsd)} · ` +
-        `<a href="${quote.url || asset.dexUrl}" target="_blank" rel="noopener noreferrer">verify on DexScreener</a>`;
-    }
+    writeChartChrome();
   }
 
   function updateCycle(multiple) {
@@ -1055,8 +989,11 @@
 
   function apply(assetKey, payload) {
     const asset = ASSETS[assetKey];
-    const { quote, days } = payload;
+    const quote = payload.quote;
     if (!quote || !Number.isFinite(quote.priceUsd) || quote.priceUsd <= 0) return;
+    const days = scaleBarsToUsd(payload.days || [], quote.priceUsd);
+    if (!isDenseDays(days)) return;
+    payload = { ...payload, quote, days };
     const series = chartBars(payload);
     const bottom = resolveBottom(asset, days);
     if (!Number.isFinite(bottom) || bottom <= 0) return;
@@ -1090,14 +1027,8 @@
     updateChart({ ...payload, asset, series }, up);
     updateCycle(multiple);
 
-    const srcLabel =
-      payload.candleSource === "paprika"
-        ? "DexPaprika"
-        : payload.candleSource === "gecko"
-          ? "Gecko backup"
-          : "Dex path";
     setStatus(
-      `<strong>LIVE</strong> · DexScreener · ${srcLabel} · bottom ${fmtPrice(bottom)} · ` +
+      `<strong>LIVE</strong> · DexScreener · bottom ${fmtPrice(bottom)} · ` +
         `<a href="${quote.url || asset.dexUrl}" target="_blank" rel="noopener noreferrer">pair</a>`,
       "ok"
     );
@@ -1160,22 +1091,21 @@
 
     candleInflight.add(key);
     try {
-      const got = await withGeckoLock(() => loadCandlesForMode(asset, quote.priceUsd));
+      const got = await loadCandlesForMode(assetKey, quote);
       if (!got.days.length) {
-        // Keep whatever already drew (cache / prior page). Gecko 429 must not kill the chart.
         if (current === assetKey && !isDenseDays(prev?.days)) {
-          setStatus(`Waiting on daily candles for ${asset.label}…`, "loading");
+          setStatus(`Waiting on DexScreener daily candles for ${asset.label}…`, "loading");
           setText("chart-title", `${asset.label} · WAITING ON CANDLES`);
         }
         return;
       }
 
       const days =
-        got.days.length >= (prev?.days?.length || 0)
-          ? got.days
-          : isDenseDays(prev?.days)
-            ? prev.days
-            : got.days;
+        isRealCandleSource(prev?.candleSource) &&
+        isDenseDays(prev?.days) &&
+        (prev.days.length || 0) > got.days.length
+          ? prev.days
+          : got.days;
       const bottom = resolveBottom(asset, days);
       const payload = {
         quote,
@@ -1183,7 +1113,7 @@
         bottom,
         at: Date.now(),
         candlesAt: Date.now(),
-        candleSource: got.source || "gecko",
+        candleSource: got.source || "dex",
       };
       // Always keep the bag even if the user already switched tabs
       cache.set(assetKey, payload);
@@ -1203,8 +1133,6 @@
     current = assetKey;
     markTabs(assetKey);
     writeAssetToUrl(assetKey);
-    // Only wipe when changing assets — periodic refresh must not flash-kill the line
-    if (switching) clearChartSeries();
     let cached = cache.get(assetKey);
     if (!cached) {
       const stored = loadStoredCandles(assetKey);
@@ -1225,7 +1153,14 @@
         cache.set(assetKey, cached);
       }
     }
-    if (cached && (cached.quote?.priceUsd > 0 || (cached.days?.length || 0) >= 14)) {
+    const hasDense = !!(isRealCandleSource(cached?.candleSource) && isDenseDays(cached?.days));
+    if (switching) {
+      stopReveal();
+      lastRevealSig = "";
+      // Don't flash an empty pane if we can paint cache immediately
+      if (!hasDense) clearChartSeries();
+    }
+    if (cached && (cached.quote?.priceUsd > 0 || hasDense)) {
       apply(assetKey, cached);
     } else {
       clearUi(asset);
@@ -1620,7 +1555,7 @@
     ctx.fillStyle = "rgba(255,255,255,0.45)";
     ctx.font = "700 12px Manrope, sans-serif";
     ctx.textAlign = "right";
-    ctx.fillText("DexScreener + GeckoTerminal · no tracking", W - 56, H - 46);
+    ctx.fillText("DexScreener · no tracking", W - 56, H - 46);
     ctx.textAlign = "left";
   }
 
@@ -1713,6 +1648,7 @@
   }
 
   function boot() {
+    scrubStaleCandleCache();
     // Wait for deferred Lightweight Charts if needed
     let tries = 0;
     const start = () => {
