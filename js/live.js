@@ -561,12 +561,29 @@
   }
 
   /**
-   * Full daily history left→right. Y% is vs ATL close (see `bottom`).
-   * Do NOT slice from the ATL bar — when price is at the low that collapses
-   * to 1 point and LWC parks the line mid-pane (PLS case).
+   * Bottom = lowest daily CLOSE in the full pull (not a flash wick).
+   * Wick lows fake a 0% then spike; closes make a real climb from the left.
    */
+  function findBottomIndex(series) {
+    let bestI = 0;
+    let best = Infinity;
+    for (let i = 0; i < series.length; i++) {
+      const v = Number(series[i].c);
+      if (!(v > 0)) continue;
+      if (v < best) {
+        best = v;
+        bestI = i;
+      }
+    }
+    return bestI;
+  }
+
+  /** ATL close → now only. Left edge is the bottom; line climbs from there. */
   function chartBars(payload) {
-    return payload.days || [];
+    const days = payload.days || [];
+    if (!days.length) return [];
+    const i = findBottomIndex(days);
+    return days.slice(Math.max(0, i));
   }
 
   function clearUi(asset) {
@@ -790,26 +807,49 @@
           ? "GECKO"
           : "DEX";
 
-    if (!bars.length || !(bottom > 0)) {
-      stopReveal();
-      candleSeries.setData([]);
-      areaSeries.setData([]);
-      setText("chart-title", `${asset.label} · WAITING ON CANDLES`);
-      return;
-    }
-
     setAssetTheme(asset.theme);
     const c = brandChartColors(asset.theme);
-
     if (typeof areaSeries.setMarkers === "function") areaSeries.setMarkers([]);
     if (typeof candleSeries.setMarkers === "function") candleSeries.setMarkers([]);
 
-    // % above lowest close — first bar is naturally ~0%
-    const pctBars = bars.map((p) => ({
-      time: p.t,
-      value: ((p.c / bottom) - 1) * 100,
-    }));
-    const maxPct = Math.max(1, ...pctBars.map((p) => p.value));
+    // % above ATL close — first bar ~0%, then climb
+    const pctBars =
+      bottom > 0
+        ? bars.map((p) => ({
+            time: p.t,
+            value: ((p.c / bottom) - 1) * 100,
+          }))
+        : [];
+    const maxPct = pctBars.length ? Math.max(...pctBars.map((p) => p.value)) : 0;
+    // At the floor (ATL is now) there is no climb — empty pane, not a mid-chart stub
+    // and not a rewind before the low.
+    const hasClimb = bars.length >= 2 && maxPct >= 0.01;
+
+    if (!hasClimb) {
+      stopReveal();
+      lastRevealSig = "";
+      candleSeries.setData([]);
+      areaSeries.setData([]);
+      setText("chart-kicker", `FROM THE LOW · DAILY % · ${srcTag}`);
+      setText(
+        "chart-title",
+        bars.length && bottom > 0
+          ? `${asset.label} · AT THE BOTTOM`
+          : `${asset.label} · WAITING ON CANDLES`
+      );
+      const proof = $("chart-proof");
+      if (proof) {
+        proof.innerHTML =
+          bars.length && bottom > 0
+            ? `At the all-time low — chart starts when ${asset.label} leaves the floor · ` +
+              `Dex spot ${fmtPrice(quote.priceUsd)} · ` +
+              `<a href="${quote.url || asset.dexUrl}" target="_blank" rel="noopener noreferrer">verify on DexScreener</a>`
+            : "Loading candles…";
+      }
+      return;
+    }
+
+    const scaleMax = Math.max(1, maxPct);
     const sig = `${asset.label}|${bars[0].t}|${bars[bars.length - 1].t}|${bars.length}|${bottom}`;
 
     candleSeries.applyOptions({ visible: false });
@@ -827,7 +867,7 @@
       autoscaleInfoProvider: () => ({
         priceRange: {
           minValue: 0,
-          maxValue: maxPct * 1.08,
+          maxValue: scaleMax * 1.08,
         },
       }),
     });
@@ -853,7 +893,7 @@
     const proof = $("chart-proof");
     if (proof) {
       proof.innerHTML =
-        `${bars.length} daily bars · last ${fmtPrice(last?.c)} @ ${when} · ` +
+        `${bars.length} daily bars from the low · last ${fmtPrice(last?.c)} @ ${when} · ` +
         `Dex spot ${fmtPrice(quote.priceUsd)} · ` +
         `<a href="${quote.url || asset.dexUrl}" target="_blank" rel="noopener noreferrer">verify on DexScreener</a>`;
     }
