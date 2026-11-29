@@ -202,10 +202,19 @@
   function pinSeriesToEdges(barCount) {
     if (!chart || !(barCount > 0)) return;
     const ts = chart.timeScale();
-    ts.applyOptions({ fixLeftEdge: true, fixRightEdge: true });
+    ts.applyOptions({
+      fixLeftEdge: true,
+      fixRightEdge: true,
+      rightOffset: 0,
+      leftOffset: 0,
+    });
     try {
-      // Logical 0 = leftmost bar — more reliable than time range for "always start left"
-      ts.setVisibleLogicalRange({ from: 0, to: Math.max(0, barCount - 1) });
+      // One bar: from===to parks mid-pane — give it a tiny logical span anchored left.
+      if (barCount === 1) {
+        ts.setVisibleLogicalRange({ from: -0.02, to: 0.98 });
+      } else {
+        ts.setVisibleLogicalRange({ from: 0, to: barCount - 1 });
+      }
     } catch (_) {
       try {
         ts.fitContent();
@@ -569,12 +578,13 @@
     return bestI;
   }
 
-  /** Full daily history → slice at lowest close → now. */
+  /**
+   * Full daily history left→right. Y% is vs ATL close (see `bottom`).
+   * Do NOT slice from the ATL bar — when price is at the low that collapses
+   * to 1 point and LWC parks the line mid-pane (PLS case).
+   */
   function chartBars(payload) {
-    const days = payload.days || [];
-    if (!days.length) return [];
-    const i = findBottomIndex(days);
-    return days.slice(Math.max(0, i));
+    return payload.days || [];
   }
 
   function clearUi(asset) {
@@ -703,6 +713,7 @@
       lineWidth: 3,
       priceLineVisible: true,
       lastValueVisible: true,
+      baseLineVisible: false,
       priceScaleId: "left",
       priceFormat: PCT_PRICE_FORMAT,
     });
@@ -830,6 +841,7 @@
       priceFormat: PCT_PRICE_FORMAT,
       lastValueVisible: false,
       priceLineVisible: false,
+      baseLineVisible: false,
       autoscaleInfoProvider: () => ({
         priceRange: {
           minValue: 0,
