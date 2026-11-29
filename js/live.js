@@ -115,7 +115,8 @@
       label: "pCOCK",
       subtitle: "MEME · FROM THE BOTTOM",
       token: "0xc10a4ed9b4042222d69ff0b374eddd47ed90fc1f",
-      pool: "0xe8b0d62468802924662a21c8c666a2fec97affe6",
+      // Main WPLS pair (DexScreener face) — not the thinner secondary pool
+      pool: "0x03250e1f707e9fb1cd41b8c2696c0e8eab5b42de",
       chain: "pulsechain",
       upCopy: "pCOCK IS UP",
       downCopy: "pCOCK IS DOWN",
@@ -124,7 +125,7 @@
       tagline: "FROM THE BOTTOM",
       theme: "pcock",
       logo: "assets/hex-3d-token-v5.webp",
-      dexUrl: "https://dexscreener.com/pulsechain/0xe8b0d62468802924662a21c8c666a2fec97affe6",
+      dexUrl: "https://dexscreener.com/pulsechain/0x03250e1f707e9fb1cd41b8c2696c0e8eab5b42de",
     },
     ProveX: {
       symbol: "PRVX",
@@ -427,7 +428,7 @@
     return (series?.length || 0) >= 14;
   }
 
-  const LS_PREFIX = "tbc-candles-v4:";
+  const LS_PREFIX = "tbc-candles-v5:";
 
   function loadStoredCandles(assetKey) {
     try {
@@ -562,15 +563,23 @@
     return { days, source };
   }
 
+  /** Daily wick low (matches DexScreener ATL), fall back to close. */
+  function barFloor(p) {
+    const l = Number(p?.l);
+    if (l > 0) return l;
+    const c = Number(p?.c);
+    return c > 0 ? c : NaN;
+  }
+
   /**
-   * Bottom = lowest daily CLOSE in the full pull (not a flash wick).
-   * Wick lows fake a 0% then spike; closes make a real climb from the left.
+   * Bottom day = lowest daily WICK in the pull (DexScreener ATL date).
+   * Close-only ATL was drifting later (pCOCK: Oct 19 close vs Oct 14 wick).
    */
   function findBottomIndex(series) {
     let bestI = 0;
     let best = Infinity;
     for (let i = 0; i < series.length; i++) {
-      const v = Number(series[i].c);
+      const v = barFloor(series[i]);
       if (!(v > 0)) continue;
       if (v < best) {
         best = v;
@@ -580,7 +589,7 @@
     return bestI;
   }
 
-  /** ATL close → now only. Left edge is the bottom; line climbs from there. */
+  /** ATL wick day → now. Left edge is that bottom day; line climbs from there. */
   function chartBars(payload) {
     const days = payload.days || [];
     if (!days.length) return [];
@@ -624,7 +633,8 @@
 
   function resolveBottom(_asset, series) {
     if (!series?.length) return NaN;
-    return Math.min(...series.map((p) => p.c).filter((v) => v > 0));
+    const floors = series.map(barFloor).filter((v) => v > 0);
+    return floors.length ? Math.min(...floors) : NaN;
   }
 
   function addSeriesCompat(kind, opts) {
@@ -842,12 +852,12 @@
     if (typeof areaSeries.setMarkers === "function") areaSeries.setMarkers([]);
     if (typeof candleSeries.setMarkers === "function") candleSeries.setMarkers([]);
 
-    // % above ATL close — first bar ~0%, then climb
+    // % above ATL wick — first bar is the floor (0%); later bars use daily close
     const pctBars =
       bottom > 0
-        ? bars.map((p) => ({
+        ? bars.map((p, i) => ({
             time: p.t,
-            value: ((p.c / bottom) - 1) * 100,
+            value: i === 0 ? 0 : ((p.c / bottom) - 1) * 100,
           }))
         : [];
     const maxPct = pctBars.length ? Math.max(...pctBars.map((p) => p.value)) : 0;
