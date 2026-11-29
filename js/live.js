@@ -430,7 +430,7 @@
     return (series?.length || 0) >= 14;
   }
 
-  const LS_PREFIX = "tbc-candles-v7:";
+  const LS_PREFIX = "tbc-candles-v8:";
 
   function loadStoredCandles(assetKey) {
     try {
@@ -528,11 +528,12 @@
             beforeTs || undefined
           );
           if (!chunk.length) break;
+          const sizeBefore = byT.size;
           for (const bar of chunk) byT.set(bar.t, bar);
           const oldest = Math.min(...chunk.map((p) => p.t));
-          if (!oldest || oldest === beforeTs) break;
+          // Gecko often returns ~180/page, not 1000 — keep walking older until stuck
+          if (!oldest || oldest === beforeTs || byT.size === sizeBefore) break;
           beforeTs = oldest;
-          if (chunk.length < OHLCV_DAY_PAGE) break;
         }
         const series = [...byT.values()].sort((a, b) => a.t - b.t);
         if (series.length && seriesMatchesQuote(series, priceUsd)) {
@@ -565,14 +566,6 @@
     return { days, source };
   }
 
-  /** Daily wick low (DexScreener ATL marker), fall back to close. */
-  function barFloor(p) {
-    const l = Number(p?.l);
-    if (l > 0) return l;
-    const c = Number(p?.c);
-    return c > 0 ? c : NaN;
-  }
-
   function minClose(series) {
     let best = Infinity;
     for (let i = 0; i < (series?.length || 0); i++) {
@@ -582,24 +575,15 @@
     return best < Infinity ? best : NaN;
   }
 
-  function minWick(series) {
-    let best = Infinity;
-    for (let i = 0; i < (series?.length || 0); i++) {
-      const v = barFloor(series[i]);
-      if (v > 0 && v < best) best = v;
-    }
-    return best < Infinity ? best : NaN;
-  }
-
   /**
-   * Bottom day = lowest daily WICK (DexScreener ATL date).
-   * Close-only date drifted later on some pairs (pCOCK Oct 19 vs Oct 14 wick).
+   * HARD RULE: left edge = lowest daily CLOSE (the bottom).
+   * Wick ATLs make the first close sit high → chart reads top→down. Never again.
    */
   function findBottomIndex(series) {
     let bestI = 0;
     let best = Infinity;
     for (let i = 0; i < series.length; i++) {
-      const v = barFloor(series[i]);
+      const v = Number(series[i].c);
       if (!(v > 0)) continue;
       if (v < best) {
         best = v;
@@ -609,7 +593,7 @@
     return bestI;
   }
 
-  /** ATL wick day → now. Left edge is that bottom day; line climbs from there. */
+  /** Lowest close → now. First bar is the floor; line only climbs from there. */
   function chartBars(payload) {
     const days = payload.days || [];
     if (!days.length) return [];
@@ -651,11 +635,9 @@
     if (logo) logo.src = asset.logo;
   }
 
-  /** $ bottom = lowest daily wick (DexScreener ATL). Always — never blank the chart for “close floor”. */
+  /** $ bottom = lowest daily CLOSE — same floor as the left edge of the chart. */
   function resolveBottom(_asset, series) {
-    if (!series?.length) return NaN;
-    const wick = minWick(series);
-    return wick > 0 ? wick : minClose(series);
+    return minClose(series);
   }
 
   function addSeriesCompat(kind, opts) {
@@ -873,18 +855,18 @@
     if (typeof areaSeries.setMarkers === "function") areaSeries.setMarkers([]);
     if (typeof candleSeries.setMarkers === "function") candleSeries.setMarkers([]);
 
-    // % above wick ATL using daily closes. First bar can sit above 0% if that day's close > wick.
+    // HARD: bar 0 = 0% (the bottom). Later bars = % above that close. Never start mid/high.
+    const lastClose = bars.length ? Number(bars[bars.length - 1].c) : NaN;
     const pctBars =
       bottom > 0
-        ? bars.map((p) => ({
+        ? bars.map((p, i) => ({
             time: p.t,
-            value: ((p.c / bottom) - 1) * 100,
+            value: i === 0 ? 0 : ((p.c / bottom) - 1) * 100,
           }))
         : [];
     const maxPct = pctBars.length ? Math.max(...pctBars.map((p) => p.value)) : 0;
-    const minPct = pctBars.length ? Math.min(...pctBars.map((p) => p.value)) : 0;
-    // Need at least two bars and some range — never blank just because spot ≈ latest close.
-    const hasClimb = bars.length >= 2 && maxPct - minPct >= 0.01;
+    // Climb = left is the low and now is above it. Flat/at-floor → empty pane.
+    const hasClimb = bars.length >= 2 && lastClose > bottom * 1.01 && maxPct >= 0.01;
 
     if (!hasClimb) {
       stopReveal();
