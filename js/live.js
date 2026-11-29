@@ -430,7 +430,7 @@
     return (series?.length || 0) >= 14;
   }
 
-  const LS_PREFIX = "tbc-candles-v8:";
+  const LS_PREFIX = "tbc-candles-v9:";
 
   function loadStoredCandles(assetKey) {
     try {
@@ -517,31 +517,33 @@
       : [preferred, preferred === "base" ? "quote" : "base"];
 
     for (const side of sides) {
-      try {
-        const byT = new Map();
-        let beforeTs = 0;
-        for (let page = 0; page < OHLCV_DAY_PAGES; page++) {
-          const chunk = await loadGeckoOhlcvPage(
+      const byT = new Map();
+      let beforeTs = 0;
+      for (let page = 0; page < OHLCV_DAY_PAGES; page++) {
+        let chunk = [];
+        try {
+          chunk = await loadGeckoOhlcvPage(
             asset,
             side,
             OHLCV_DAY_PAGE,
             beforeTs || undefined
           );
-          if (!chunk.length) break;
-          const sizeBefore = byT.size;
-          for (const bar of chunk) byT.set(bar.t, bar);
-          const oldest = Math.min(...chunk.map((p) => p.t));
-          // Gecko often returns ~180/page, not 1000 — keep walking older until stuck
-          if (!oldest || oldest === beforeTs || byT.size === sizeBefore) break;
-          beforeTs = oldest;
+        } catch (_) {
+          // Rate limit on later pages — keep the bars we already have
+          break;
         }
-        const series = [...byT.values()].sort((a, b) => a.t - b.t);
-        if (series.length && seriesMatchesQuote(series, priceUsd)) {
-          asset.ohlcvSide = side;
-          return series;
-        }
-      } catch (_) {
-        /* try next side */
+        if (!chunk.length) break;
+        const sizeBefore = byT.size;
+        for (const bar of chunk) byT.set(bar.t, bar);
+        const oldest = Math.min(...chunk.map((p) => p.t));
+        // Gecko often returns ~180/page, not 1000 — keep walking older until stuck
+        if (!oldest || oldest === beforeTs || byT.size === sizeBefore) break;
+        beforeTs = oldest;
+      }
+      const series = [...byT.values()].sort((a, b) => a.t - b.t);
+      if (series.length && seriesMatchesQuote(series, priceUsd)) {
+        asset.ohlcvSide = side;
+        return series;
       }
     }
     return [];
@@ -856,7 +858,6 @@
     if (typeof candleSeries.setMarkers === "function") candleSeries.setMarkers([]);
 
     // HARD: bar 0 = 0% (the bottom). Later bars = % above that close. Never start mid/high.
-    const lastClose = bars.length ? Number(bars[bars.length - 1].c) : NaN;
     const pctBars =
       bottom > 0
         ? bars.map((p, i) => ({
@@ -865,30 +866,12 @@
           }))
         : [];
     const maxPct = pctBars.length ? Math.max(...pctBars.map((p) => p.value)) : 0;
-    // Climb = left is the low and now is above it. Flat/at-floor → empty pane.
-    const hasClimb = bars.length >= 2 && lastClose > bottom * 1.01 && maxPct >= 0.01;
-
-    if (!hasClimb) {
+    if (bars.length < 2 || !(bottom > 0) || !pctBars.length) {
       stopReveal();
       lastRevealSig = "";
       candleSeries.setData([]);
       areaSeries.setData([]);
-      setText("chart-kicker", `FROM THE LOW · DAILY % · ${srcTag}`);
-      setText(
-        "chart-title",
-        bars.length && bottom > 0
-          ? `${asset.label} · AT THE BOTTOM`
-          : `${asset.label} · WAITING ON CANDLES`
-      );
-      const proof = $("chart-proof");
-      if (proof) {
-        proof.innerHTML =
-          bars.length && bottom > 0
-            ? `At the all-time low — chart starts when ${asset.label} leaves the floor · ` +
-              `Dex spot ${fmtPrice(quote.priceUsd)} · ` +
-              `<a href="${quote.url || asset.dexUrl}" target="_blank" rel="noopener noreferrer">verify on DexScreener</a>`
-            : "Loading candles…";
-      }
+      setText("chart-title", `${asset.label} · WAITING ON CANDLES`);
       return;
     }
 
@@ -1057,19 +1040,27 @@
     const asset = ASSETS[assetKey];
     if (!asset || !quote) return;
     const prev = cache.get(assetKey);
-    const spark = sparkFromDex(quote);
     const hasRealDays = !!(isRealCandleSource(prev?.candleSource) && isDenseDays(prev.days));
-    const days = hasRealDays ? prev.days : spark;
-    const bottom =
-      resolveBottom(asset, days) ||
-      (spark.length ? Math.min(...spark.map((p) => p.c)) : quote.priceUsd);
+    if (!hasRealDays) {
+      cache.set(assetKey, {
+        quote,
+        days: prev?.days || [],
+        bottom: prev?.bottom,
+        at: Date.now(),
+        candleSource: prev?.candleSource || "",
+        candlesAt: prev?.candlesAt || 0,
+      });
+      return;
+    }
+    const days = prev.days;
+    const bottom = resolveBottom(asset, days);
     const payload = {
       quote,
       days,
       bottom,
       at: Date.now(),
-      candleSource: hasRealDays ? prev.candleSource : "dex-spark",
-      candlesAt: prev?.candlesAt || 0,
+      candleSource: prev.candleSource,
+      candlesAt: prev.candlesAt || 0,
     };
     cache.set(assetKey, payload);
     apply(assetKey, payload);
