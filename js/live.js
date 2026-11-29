@@ -159,7 +159,6 @@
   let chart = null;
   let candleSeries = null;
   let areaSeries = null;
-  let bottomPriceLine = null;
 
   const $ = (id) => document.getElementById(id);
 
@@ -688,18 +687,10 @@
     setAssetTheme(asset.theme);
     const c = brandChartColors(asset.theme);
 
-    if (bottomPriceLine && areaSeries) {
-      try {
-        areaSeries.removePriceLine(bottomPriceLine);
-      } catch (_) {
-        /* already gone */
-      }
-      bottomPriceLine = null;
-    }
     if (typeof areaSeries.setMarkers === "function") areaSeries.setMarkers([]);
     if (typeof candleSeries.setMarkers === "function") candleSeries.setMarkers([]);
 
-    // From-bottom % only — left edge is always 0% (THE BOTTOM)
+    // From-bottom % — left edge is 0%, no label clutter
     const pctBars = bars.map((p, i) => ({
       time: p.t,
       value: i === 0 ? 0 : ((p.c / bottom) - 1) * 100,
@@ -723,25 +714,6 @@
     });
     areaSeries.setData(pctBars);
 
-    bottomPriceLine = areaSeries.createPriceLine({
-      price: 0,
-      color: "rgba(255,255,255,0.55)",
-      lineWidth: 1,
-      lineStyle: 2,
-      axisLabelVisible: true,
-      title: "THE BOTTOM",
-    });
-    if (typeof areaSeries.setMarkers === "function") {
-      areaSeries.setMarkers([
-        {
-          time: bars[0].t,
-          position: "belowBar",
-          color: c.marker,
-          shape: "circle",
-          text: "THE BOTTOM",
-        },
-      ]);
-    }
     setText("chart-kicker", `FROM THE BOTTOM · DAILY · ${srcTag}`);
     setText("chart-title", `${asset.label} · FROM THE BOTTOM`);
 
@@ -752,7 +724,7 @@
     const proof = $("chart-proof");
     if (proof) {
       proof.innerHTML =
-        `${bars.length} daily bars · starts at THE BOTTOM (0%) · last ${fmtPrice(last?.c)} @ ${when} · ` +
+        `${bars.length} daily bars · last ${fmtPrice(last?.c)} @ ${when} · ` +
         `Dex spot ${fmtPrice(quote.priceUsd)} · ` +
         `<a href="${quote.url || asset.dexUrl}" target="_blank" rel="noopener noreferrer">verify on DexScreener</a>`;
     }
