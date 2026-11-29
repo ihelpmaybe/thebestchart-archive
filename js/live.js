@@ -440,17 +440,15 @@
     return { days, source };
   }
 
-  function barFloor(p) {
-    const low = Number(p.l);
-    return Math.min(p.c, Number.isFinite(low) && low > 0 ? low : p.c);
-  }
-
-  /** First print of the series ATL — left edge of the climb. */
+  /**
+   * Bottom = lowest daily CLOSE in the full pull (not a flash wick).
+   * Wick lows fake a 0% then spike; closes make a real climb from the left.
+   */
   function findBottomIndex(series) {
     let bestI = 0;
     let best = Infinity;
     for (let i = 0; i < series.length; i++) {
-      const v = barFloor(series[i]);
+      const v = Number(series[i].c);
       if (!(v > 0)) continue;
       if (v < best) {
         best = v;
@@ -460,10 +458,7 @@
     return bestI;
   }
 
-  /**
-   * Full daily history pulled upstream; chart shows from that ATL → now.
-   * Left edge = lowest point; Y = % above that low.
-   */
+  /** Full daily history → slice at lowest close → now. */
   function chartBars(payload) {
     const days = payload.days || [];
     if (!days.length) return [];
@@ -507,7 +502,7 @@
 
   function resolveBottom(_asset, series) {
     if (!series?.length) return NaN;
-    return Math.min(...series.map(barFloor));
+    return Math.min(...series.map((p) => p.c).filter((v) => v > 0));
   }
 
   function addSeriesCompat(kind, opts) {
@@ -693,14 +688,11 @@
     if (typeof areaSeries.setMarkers === "function") areaSeries.setMarkers([]);
     if (typeof candleSeries.setMarkers === "function") candleSeries.setMarkers([]);
 
-    // % above the series ATL — day 0 is the low (0%), then closes vs that low
-    const pctBars = bars.map((p, i) => {
-      const px = i === 0 ? bottom : p.c;
-      return {
-        time: p.t,
-        value: ((px / bottom) - 1) * 100,
-      };
-    });
+    // % above lowest close — first bar is naturally ~0%, no fake pin
+    const pctBars = bars.map((p) => ({
+      time: p.t,
+      value: ((p.c / bottom) - 1) * 100,
+    }));
     const maxPct = Math.max(1, ...pctBars.map((p) => p.value));
 
     candleSeries.applyOptions({ visible: false });
