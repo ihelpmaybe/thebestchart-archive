@@ -659,8 +659,8 @@
         priceFormatter: fmtAxisPct,
       },
       grid: {
-        vertLines: { color: "rgba(255,255,255,0.06)" },
-        horzLines: { color: "rgba(255,255,255,0.08)" },
+        vertLines: { visible: false },
+        horzLines: { visible: false },
       },
       // % scale on the LEFT
       leftPriceScale: {
