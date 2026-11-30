@@ -307,6 +307,29 @@
     return n.toFixed(2) + "x";
   }
 
+  const MONTHS = ["JAN", "FEB", "MAR", "APR", "MAY", "JUN", "JUL", "AUG", "SEP", "OCT", "NOV", "DEC"];
+
+  /** Daily bar time is a UTC day. Show that calendar day, not the viewer's local shift. */
+  function fmtDay(unix) {
+    const t = Number(unix);
+    if (!Number.isFinite(t) || t <= 0) return "—";
+    const d = new Date(t * 1000);
+    return `${d.getUTCDate()} ${MONTHS[d.getUTCMonth()]} ${d.getUTCFullYear()}`;
+  }
+
+  function bottomFact(series) {
+    if (!series?.length) return { price: NaN, time: 0 };
+    const i = findBottomIndex(series);
+    return {
+      price: resolveBottomPrice(series, i),
+      time: Number(series[i]?.t) || 0,
+    };
+  }
+
+  function atlLine(price, time) {
+    return `ALL-TIME LOW ${fmtPrice(price)} · ${fmtDay(time)}`;
+  }
+
   function setStatus(text, state = "ok") {
     const el = $("status");
     if (!el) return;
@@ -608,7 +631,8 @@
     setText("performance-direction", asset.label);
     setText("bottom-performance", "—");
     setText("bottom-multiple", "—");
-    setText("performance-context", `SINCE THE ${asset.label} ALL-TIME LOW`);
+    setText("performance-context", "ALL-TIME LOW —");
+    setText("multiple-context", "FROM THE LOW");
     setText("cycle-title", `${asset.label} CYCLE PROGRESS`);
     setText("pulse-label", `24H ${asset.label} PULSE`);
     setText("pulse-change", "—");
@@ -636,8 +660,7 @@
 
   /** $ bottom matches the left-edge floor (close, or wick when sitting on close ATL). */
   function resolveBottom(_asset, series) {
-    if (!series?.length) return NaN;
-    return resolveBottomPrice(series, findBottomIndex(series));
+    return bottomFact(series).price;
   }
 
   function addSeriesCompat(kind, opts) {
@@ -853,15 +876,15 @@
     const srcTag = "DEX";
 
     function writeChartChrome() {
-      setText("chart-kicker", `FROM THE LOW · DAILY % · ${srcTag}`);
+      setText("chart-kicker", atlLine(bottom, payload.bottomTime));
       setText("chart-title", `${asset.label} · FROM THE LOW`);
       const last = bars[bars.length - 1];
       const when = last ? new Date(last.t * 1000).toISOString().replace("T", " ").slice(0, 16) + "Z" : "—";
       const proof = $("chart-proof");
       if (proof) {
         proof.innerHTML =
-          `${bars.length} daily bars from the low · last ${fmtPrice(last?.c)} @ ${when} · ` +
-          `Dex spot ${fmtPrice(quote.priceUsd)} · ` +
+          `${atlLine(bottom, payload.bottomTime)} · ${srcTag} · ${bars.length} daily bars · ` +
+          `last ${fmtPrice(last?.c)} @ ${when} · Dex spot ${fmtPrice(quote.priceUsd)} · ` +
           `<a href="${quote.url || asset.dexUrl}" target="_blank" rel="noopener noreferrer">verify on DexScreener</a>`;
       }
     }
@@ -995,9 +1018,11 @@
     if (!isDenseDays(days)) return;
     payload = { ...payload, quote, days };
     const series = chartBars(payload);
-    const bottom = resolveBottom(asset, days);
+    const fact = bottomFact(days);
+    const bottom = fact.price;
     if (!Number.isFinite(bottom) || bottom <= 0) return;
-    payload = { ...payload, bottom };
+    payload = { ...payload, bottom, bottomTime: fact.time };
+    cache.set(assetKey, payload);
     const price = quote.priceUsd;
     const multiple = price / bottom;
     const perfPct = (multiple - 1) * 100;
@@ -1009,7 +1034,8 @@
     setText("performance-direction", up ? asset.upCopy : asset.downCopy);
     setText("bottom-performance", fmtPct(perfPct));
     setText("bottom-multiple", fmtMult(multiple));
-    setText("performance-context", `SINCE THE ${asset.label} ALL-TIME LOW`);
+    setText("performance-context", atlLine(bottom, fact.time));
+    setText("multiple-context", `FROM ${fmtDay(fact.time)}`);
     setText("cycle-kicker", asset.cycleKicker || "THE 10,000X CLIMB");
     setText("cycle-title", `${asset.label} CYCLE PROGRESS`);
     setText("pulse-label", `24H ${asset.label} PULSE`);
@@ -1028,7 +1054,7 @@
     updateCycle(multiple);
 
     setStatus(
-      `<strong>LIVE</strong> · DexScreener · bottom ${fmtPrice(bottom)} · ` +
+      `<strong>LIVE</strong> · DexScreener · ${atlLine(bottom, fact.time)} · ` +
         `<a href="${quote.url || asset.dexUrl}" target="_blank" rel="noopener noreferrer">pair</a>`,
       "ok"
     );
@@ -1416,7 +1442,9 @@
     const H = canvas.height;
     const c = themeColors(asset.theme);
     const quote = payload.quote;
-    const multiple = quote.priceUsd / payload.bottom;
+    const fact = bottomFact(payload.days || []);
+    const bottom = Number.isFinite(fact.price) && fact.price > 0 ? fact.price : payload.bottom;
+    const multiple = quote.priceUsd / bottom;
     const perfPct = (multiple - 1) * 100;
     const today = quote.change24h;
     const value = mode === "bottom" ? perfPct : today;
@@ -1519,11 +1547,15 @@
     ctx.fillStyle = "#fff";
     ctx.fillText(pillText, 68, 374);
 
+    ctx.fillStyle = "rgba(255,255,255,0.78)";
+    ctx.font = "800 16px Manrope, sans-serif";
+    ctx.fillText(atlLine(bottom, fact.time), 48, 412);
+
     // Chart panel
     const panelX = 48;
-    const panelY = 410;
+    const panelY = 428;
     const panelW = W - 96;
-    const panelH = 168;
+    const panelH = 150;
     ctx.fillStyle = "rgba(0,0,0,0.32)";
     roundRect(ctx, panelX, panelY, panelW, panelH, 24);
     ctx.fill();
