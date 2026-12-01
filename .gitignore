@@ -4,3 +4,4 @@ _*.js
 _*.json
 _*.py
 tools/_smoke_json.py
+data/visitors/

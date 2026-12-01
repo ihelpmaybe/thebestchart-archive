@@ -8,7 +8,8 @@
   const TARGET_MULTIPLE = 10000;
   const REFRESH_MS = 45_000;
   const CANDLE_TTL_MS = 5 * 60_000;
-  const DEX_DAILY_VER = "10";
+  const DEX_DAILY_VER = "12";
+  const THREE_YEARS_SEC = 3 * 365 * 86400;
   const SITE = "ihelpmaybe.github.io";
   const ASSETS = {
     HEX: {
@@ -275,7 +276,7 @@
     if (!Number.isFinite(n) || n <= 0) return "—";
     if (n >= 1) return "$" + n.toLocaleString(undefined, { maximumFractionDigits: 4 });
     if (n >= 0.01) return "$" + n.toFixed(4);
-    if (n >= 0.0001) return "$" + n.toFixed(6);
+    if (n >= 0.0001) return "$" + n.toFixed(7).replace(/0+$/, "").replace(/\.$/, "");
     return "$" + n.toPrecision(4);
   }
 
@@ -427,7 +428,8 @@
     const last = series[series.length - 1].c;
     if (!Number.isFinite(last) || last <= 0) return false;
     const ratio = last / priceUsd;
-    return ratio > 0.75 && ratio < 1.3;
+    // Daily close and the live tick can diverge. Native WPLS prices are ~1e5 off and still fail.
+    return ratio > 0.2 && ratio < 5;
   }
 
   function isRealCandleSource(src) {
@@ -438,8 +440,8 @@
     return (series?.length || 0) >= 14;
   }
 
-  const LS_PREFIX = "tbc-candles-v10:";
-  const LS_FALLBACKS = ["tbc-candles-v10:"];
+  const LS_PREFIX = "tbc-candles-v12:";
+  const LS_FALLBACKS = ["tbc-candles-v12:"];
 
   function scrubStaleCandleCache() {
     try {
@@ -492,24 +494,7 @@
     }
   }
 
-  function scaleBarsToUsd(bars, priceUsd) {
-    if (!bars.length || !Number.isFinite(priceUsd) || priceUsd <= 0) return [];
-    const last = bars[bars.length - 1].c;
-    if (!Number.isFinite(last) || last <= 0) return [];
-    const scale = priceUsd / last;
-    if (!Number.isFinite(scale) || scale <= 0) return [];
-    if (Math.abs(scale - 1) < 1e-9) return bars;
-    return bars.map((b) => ({
-      t: b.t,
-      o: b.o * scale,
-      h: b.h * scale,
-      l: b.l * scale,
-      c: b.c * scale,
-      v: b.v,
-    }));
-  }
-
-  async function loadDexDailyHistory(assetKey, quote) {
+  async function loadDexDailyHistory(assetKey) {
     const data = await fetchJson(`data/dex-daily/${assetKey}.json?v=${DEX_DAILY_VER}`, {
       tries: 2,
       timeoutMs: 8000,
@@ -526,13 +511,13 @@
       }))
       .filter((p) => Number.isFinite(p.t) && Number.isFinite(p.c) && p.c > 0)
       .sort((a, b) => a.t - b.t);
-    return scaleBarsToUsd(bars, quote.priceUsd);
+    return bars;
   }
 
   async function loadCandlesForMode(assetKey, quote) {
     let days = [];
     try {
-      days = await loadDexDailyHistory(assetKey, quote);
+      days = await loadDexDailyHistory(assetKey);
     } catch (_) {
       days = [];
     }
@@ -540,22 +525,16 @@
     return { days, source: days.length ? "dex" : "" };
   }
 
-  function minClose(series) {
-    let best = Infinity;
-    for (let i = 0; i < (series?.length || 0); i++) {
-      const c = Number(series[i].c);
-      if (c > 0 && c < best) best = c;
-    }
-    return best < Infinity ? best : NaN;
-  }
-
-  function barFloor(p, minClose) {
+  /**
+   * Price of a daily candle is its low. Open, high, and close are not used.
+   * A wick under 15% of that day's close is a bad first print, not a bottom.
+   */
+  function candleLow(p) {
     const l = Number(p?.l);
     const c = Number(p?.c);
-    // Dex first-print wicks can be garbage (pCOCK day-1 ~1% of real close).
-    if (l > 0 && minClose > 0 && l < minClose * 0.45) return c > 0 ? c : NaN;
-    if (l > 0) return l;
-    return c > 0 ? c : NaN;
+    if (!(l > 0)) return NaN;
+    if (c > 0 && l < c * 0.15) return NaN;
+    return l;
   }
 
   function findMinIndex(series, valueFn) {
@@ -574,32 +553,42 @@
 
   /**
    * HARD RULE: left edge is the bottom at 0%.
-   * Prefer lowest daily CLOSE. If that close is today (PLS/ProveX/INC case),
-   * fall back to the wick-ATL day so we still have a climb path — never blank,
-   * never start mid/high (bar 0 is forced to 0% in updateChart).
+   * Lowest daily low (L) in the last year, so a launch wick does not pin
+   * the chart. Never start mid/high (bar 0 is forced to 0% in updateChart).
    */
   function findBottomIndex(series) {
     if (!series?.length) return 0;
-    const closeI = findMinIndex(series, (p) => Number(p.c));
-    const last = Number(series[series.length - 1]?.c);
-    const closeFloor = Number(series[closeI]?.c);
-    const atCloseFloor =
-      closeI >= series.length - 1 ||
-      (last > 0 && closeFloor > 0 && last <= closeFloor * 1.01);
-    if (!atCloseFloor) return closeI;
-    return findMinIndex(series, (p) => barFloor(p, closeFloor));
+    const lastT = Number(series[series.length - 1].t);
+    const cutoff = Number.isFinite(lastT) ? lastT - 365 * 86400 : 0;
+    const recent = findMinIndex(series, (p) =>
+      Number(p.t) >= cutoff ? candleLow(p) : NaN
+    );
+    const recentLow = candleLow(series[recent]);
+    if (recentLow > 0) return recent;
+    return findMinIndex(series, (p) => candleLow(p));
   }
 
   function resolveBottomPrice(series, bottomIndex) {
     if (!series?.length) return NaN;
-    const last = Number(series[series.length - 1]?.c);
-    const closeFloor = minClose(series);
-    const atCloseFloor = last > 0 && closeFloor > 0 && last <= closeFloor * 1.01;
-    if (atCloseFloor) {
-      const wick = barFloor(series[bottomIndex], closeFloor);
-      return wick > 0 ? wick : closeFloor;
+    return candleLow(series[bottomIndex]);
+  }
+
+  /**
+   * Keep saved days. A newer bar replaces the same day. Anything older than
+   * three years drops. A low inside the window stays until a lower wick prints.
+   */
+  function mergeDays(prev, next) {
+    const by = new Map();
+    for (const p of prev || []) {
+      if (p && Number.isFinite(p.t)) by.set(p.t, p);
     }
-    return closeFloor;
+    for (const p of next || []) {
+      if (p && Number.isFinite(p.t)) by.set(p.t, p);
+    }
+    const days = [...by.values()].sort((a, b) => a.t - b.t);
+    if (!days.length) return days;
+    const cutoff = days[days.length - 1].t - THREE_YEARS_SEC;
+    return days.filter((p) => p.t >= cutoff);
   }
 
   /** Bottom day → now. First painted bar is 0%. */
@@ -658,7 +647,7 @@
     if (logo) logo.src = asset.logo;
   }
 
-  /** $ bottom matches the left-edge floor (close, or wick when sitting on close ATL). */
+  /** $ bottom is the left-edge wick (daily low). */
   function resolveBottom(_asset, series) {
     return bottomFact(series).price;
   }
@@ -889,7 +878,7 @@
       }
     }
 
-    // HARD: bar 0 = 0% (the bottom). Later bars = % above that close. Never start mid/high.
+    // HARD: bar 0 = 0% (the daily low). Later bars = % above that low. Never start mid/high.
     const pctBars =
       bottom > 0
         ? bars.map((p, i) => ({
@@ -1014,7 +1003,7 @@
     const asset = ASSETS[assetKey];
     const quote = payload.quote;
     if (!quote || !Number.isFinite(quote.priceUsd) || quote.priceUsd <= 0) return;
-    const days = scaleBarsToUsd(payload.days || [], quote.priceUsd);
+    const days = payload.days || [];
     if (!isDenseDays(days)) return;
     payload = { ...payload, quote, days };
     const series = chartBars(payload);
@@ -1126,12 +1115,7 @@
         return;
       }
 
-      const days =
-        isRealCandleSource(prev?.candleSource) &&
-        isDenseDays(prev?.days) &&
-        (prev.days.length || 0) > got.days.length
-          ? prev.days
-          : got.days;
+      const days = mergeDays(prev?.days, got.days);
       const bottom = resolveBottom(asset, days);
       const payload = {
         quote,

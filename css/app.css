@@ -614,6 +614,53 @@ a {
   color: rgba(255, 238, 241, 0.72);
   white-space: nowrap;
 }
+.foot-tagline a {
+  color: rgba(255, 238, 241, 0.92);
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}
+.analytics-page .app {
+  max-width: 920px;
+  margin: 0 auto;
+}
+.analytics-page .updated {
+  margin: 0;
+  font-size: 13px;
+  font-weight: 700;
+}
+.analytics-page .updated a {
+  color: rgba(255, 238, 241, 0.92);
+}
+.note {
+  margin: 8px 0;
+  font-size: 14px;
+  font-weight: 800;
+  letter-spacing: 0.04em;
+  color: rgba(255, 238, 241, 0.86);
+}
+.days {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(220px, 1fr));
+  gap: 8px 12px;
+}
+.day {
+  padding: 10px 12px;
+  border: 1px solid rgba(255, 238, 241, 0.14);
+  border-radius: 12px;
+  background: rgba(0, 0, 0, 0.22);
+}
+.day b {
+  display: block;
+  font-size: 16px;
+  letter-spacing: 0.04em;
+}
+.day span {
+  display: block;
+  margin-top: 4px;
+  font-size: 12px;
+  font-weight: 700;
+  color: rgba(255, 238, 241, 0.72);
+}
 .foot-donate {
   display: flex;
   flex-direction: column;
