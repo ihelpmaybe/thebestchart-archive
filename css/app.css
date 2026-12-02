@@ -696,9 +696,24 @@ a {
   color: var(--faint);
   text-align: center;
 }
-.foot-donate .donate-meta a {
+.foot-donate .donate-meta a,
+.foot-tagline a.foot-surveys,
+a.foot-surveys {
   color: #ff8fab;
   text-decoration: none;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  border-bottom: 1px solid color-mix(in srgb, #ff8fab 45%, transparent);
+}
+.foot-donate .donate-meta a:hover,
+.foot-tagline a.foot-surveys:hover,
+a.foot-surveys:hover,
+.foot-donate .donate-meta a:focus-visible,
+a.foot-surveys:focus-visible {
+  color: #ffeef1;
+  border-bottom-color: currentColor;
+  outline: none;
 }
 
 .dialog {
