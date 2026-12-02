@@ -1,5 +1,7 @@
-const SHEET = "1cye_PUjUmvki5-V7wlj7Z66XpYA6RaBdFjyHIxZlrhY";
-
+/**
+ * Chart-local analytics page.
+ * Reads the dedicated visits sheet only (IHMB_VISITS) — never the TV Guide spreadsheet.
+ */
 function cellText(cell) {
   if (!cell || cell.v == null || cell.v === "") return "";
   const raw = String(cell.v);
@@ -12,10 +14,12 @@ function cellText(cell) {
   return cell.f || raw;
 }
 
-function siteName(raw) {
-  const key = String(raw || "").trim().toLowerCase();
-  if (key === "chart" || key === "from the bottom") return "chart";
-  return "guide";
+function siteKey(raw) {
+  const key = String(raw || "")
+    .trim()
+    .toLowerCase();
+  if (key === "from the bottom" || key === "ftb" || key === "chart") return "chart";
+  return key.replace(/[^a-z0-9_-]+/g, "-").slice(0, 32);
 }
 
 function visitRows(table) {
@@ -25,25 +29,25 @@ function visitRows(table) {
     const second = cellText(row.c?.[1]);
     const third = cellText(row.c?.[2]);
     if (!/^\d{4}-\d{2}-\d{2}$/.test(date)) continue;
-    const hasSite = /guide|chart|from the bottom/i.test(second) || /guide|chart/i.test(third);
-    const site = hasSite && !/^\d/.test(second) ? siteName(second) : "guide";
-    const visits = Number(hasSite && !/^\d/.test(second) ? third : second);
-    if (!Number.isFinite(visits)) continue;
-    const cur = days.get(date) || { date, chart: 0, guide: 0 };
-    cur[site] += visits;
-    days.set(date, cur);
+    const hasSite = !/^\d/.test(second) && second.length > 0;
+    const site = hasSite ? siteKey(second) : "";
+    const visits = Number(hasSite ? third : second);
+    if (!Number.isFinite(visits) || site !== "chart") continue;
+    days.set(date, (days.get(date) || 0) + visits);
   }
-  return [...days.values()].sort((a, b) => (a.date < b.date ? 1 : -1));
+  return [...days.entries()]
+    .map(([date, visits]) => ({ date, visits }))
+    .sort((a, b) => (a.date < b.date ? 1 : -1));
 }
 
 function paint(rows) {
   const total = document.getElementById("total");
   const days = document.getElementById("days");
-  const chart = rows.reduce((n, row) => n + row.chart, 0);
-  const guide = rows.reduce((n, row) => n + row.guide, 0);
+  const sum = rows.reduce((n, row) => n + row.visits, 0);
   total.textContent = rows.length
-    ? "This chart " + chart + " · the guide " + guide
-    : "No visits yet.";
+    ? (sum === 1 ? "1 visit" : sum + " visits") +
+      " · all faces → https://ihelpmaybe.github.io/analytics/"
+    : "No visits yet (dedicated visits sheet empty or not configured).";
   days.replaceChildren(
     ...rows.map((row) => {
       const card = document.createElement("article");
@@ -51,18 +55,38 @@ function paint(rows) {
       const when = document.createElement("b");
       when.textContent = row.date;
       const split = document.createElement("span");
-      split.textContent = "this chart " + row.chart + " · the guide " + row.guide;
+      split.textContent = String(row.visits);
       card.append(when, split);
       return card;
-    })
+    }),
   );
 }
 
 async function loadCounts() {
+  await new Promise((resolve, reject) => {
+    if (window.IHMB_VISITS) return resolve();
+    const s = document.createElement("script");
+    s.src = "https://ihelpmaybe.github.io/js/visits-config.js";
+    s.onload = resolve;
+    s.onerror = reject;
+    document.head.appendChild(s);
+  });
+
+  const cfg = window.IHMB_VISITS || {};
+  const sheetId = String(cfg.sheetId || "").trim();
+  const tab = String(cfg.tab || "Sheet1").trim() || "Sheet1";
+  if (!sheetId) {
+    document.getElementById("total").textContent =
+      "Dedicated visits sheet not configured yet — not using the TV Guide spreadsheet.";
+    return;
+  }
+
   const url =
     "https://docs.google.com/spreadsheets/d/" +
-    SHEET +
-    "/gviz/tq?tqx=out:json&sheet=Sheet2&ts=" +
+    sheetId +
+    "/gviz/tq?tqx=out:json&sheet=" +
+    encodeURIComponent(tab) +
+    "&ts=" +
     Date.now();
   const res = await fetch(url, { cache: "no-store" });
   if (!res.ok) throw new Error("sheet");

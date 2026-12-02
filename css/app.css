@@ -244,6 +244,12 @@ a {
 .tabs-bar .share-btn {
   flex: none;
 }
+.tabs-actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex: none;
+}
 
 .brand {
   display: flex;
@@ -257,6 +263,9 @@ a {
   object-fit: contain;
   filter: drop-shadow(0 8px 16px rgba(50, 0, 13, 0.35));
   flex: none;
+}
+.brand img[hidden] {
+  display: none;
 }
 .brand h1 {
   margin: 0;
@@ -745,6 +754,66 @@ a.foot-surveys:focus-visible {
   margin: 0 0 12px;
   color: var(--muted);
   font-size: 13px;
+}
+
+.help-panel {
+  max-width: min(720px, calc(100vw - 24px));
+  margin: 0 auto;
+  padding: 16px 18px 18px;
+  border-radius: 18px;
+  background: linear-gradient(160deg, #2a0010, #120008);
+  border: 1px solid rgba(255, 255, 255, 0.16);
+  color: #fff;
+  max-height: min(80vh, 900px);
+  overflow: auto;
+}
+.help-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin-bottom: 12px;
+}
+.help-head h3 {
+  margin: 0;
+  font: 700 18px/1.2 var(--font-display);
+}
+.help-body {
+  display: grid;
+  gap: 14px;
+}
+.help-body h4 {
+  margin: 0 0 6px;
+  font: 700 14px/1.2 var(--font-display);
+  letter-spacing: 0.02em;
+  text-transform: uppercase;
+  color: rgba(255, 238, 241, 0.88);
+}
+.help-body p,
+.help-body li {
+  margin: 0 0 8px;
+  color: var(--muted);
+  font-size: 13px;
+  line-height: 1.45;
+}
+.help-body ul {
+  margin: 0;
+  padding-left: 1.15rem;
+}
+.help-body a {
+  color: #ff8fab;
+}
+.linkish {
+  appearance: none;
+  border: 0;
+  background: none;
+  padding: 0;
+  margin: 0;
+  color: #ff8fab;
+  font: inherit;
+  cursor: pointer;
+  text-decoration: underline;
+  text-underline-offset: 3px;
 }
 .share-actions {
   display: flex;

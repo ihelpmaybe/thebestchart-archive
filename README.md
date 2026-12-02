@@ -4,6 +4,7 @@
 Multiples from the all-time low · daily charts · share cards. No accounts. No ads.
 
 [![Live](https://img.shields.io/badge/live-ihelpmaybe.github.io-c70024?style=flat-square)](https://ihelpmaybe.github.io/thebestchart-archive/)
+[![License: MIT](https://img.shields.io/badge/license-MIT-blue?style=flat-square)](./LICENSE)
 
 > **Live:** https://ihelpmaybe.github.io/thebestchart-archive/  
 > Repo folder name `thebestchart-archive` is historical — this is the living **From The Bottom** face, not a dead scrape.
@@ -19,8 +20,11 @@ Multiples from the all-time low · daily charts · share cards. No accounts. No 
 | **Read** | Bottom multiple, cycle progress toward 10,000×, 24h pulse |
 | **Chart** | TradingView Lightweight Charts + DexScreener daily bars |
 | **Share** | PNG card from live numbers (today / from bottom) |
+| **Help** | In-app FAQ / screen guide / data honesty |
 | **Tip jar** | Signed [`donate.json`](https://ihelpmaybe.github.io/donate.json) → bunker `0x64fB…F64d` |
 | **Surveys** | Bonded door → [ihelpmaybe surveys](https://ihelpmaybe.github.io/surveys/) |
+
+Token art: HEX 3D mark on **HEX** and **eHEX** only. Other tabs show no coin so the HEX logo is never reused as a stand-in.
 
 ---
 
@@ -30,7 +34,7 @@ Multiples from the all-time low · daily charts · share cards. No accounts. No 
 - Public **GETs** only: DexScreener · signed hub `donate.json`
 - `credentials: omit` · `referrerPolicy: no-referrer`
 - LocalStorage: last-seen `donate.json` date (anti-replay) only
-- Optional **anonymous** visit counter (one hit per browser session, no names) powers the tiny [Analytics](./analytics.html) page — not ad tech
+- Optional **anonymous** visit counter (one hit per browser session, no names) via hub pixel → **dedicated visits spreadsheet only** (never the HEX TV Guide channel sheet). Local [Analytics](./analytics.html) + hub `/analytics/` — not ad tech
 
 ---
 

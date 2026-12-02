@@ -1,21 +1,20 @@
 /**
- * One visit per browser session. Same pixel as the HEX TV Guide, tagged as this chart.
+ * Chart visits → dedicated hub visits sheet only (never the TV Guide spreadsheet).
+ * No-ops until visits-config.js has countUrl.
  */
 (() => {
   "use strict";
-
-  const COUNT_URL =
-    "https://script.google.com/macros/s/AKfycbwSS6alY-CPq0jURZY6ktjB2PLqn9rfG3qwEbwdtU8GX1Ld5nk1FXBhZ2-JltZvA0KKJQ/exec";
-  const KEY = "ftb-visit";
-
-  try {
-    if (sessionStorage.getItem(KEY)) return;
-    sessionStorage.setItem(KEY, "1");
-  } catch {
+  if (document.querySelector('script[src*="visit-pixel.js"][data-site="chart"]')) {
     return;
   }
-
-  const hit = new Image();
-  hit.referrerPolicy = "no-referrer";
-  hit.src = COUNT_URL + "?site=chart&ts=" + Date.now();
+  const cfg = document.createElement("script");
+  cfg.src = "https://ihelpmaybe.github.io/js/visits-config.js";
+  cfg.onload = () => {
+    const s = document.createElement("script");
+    s.src = "https://ihelpmaybe.github.io/js/visit-pixel.js";
+    s.defer = true;
+    s.setAttribute("data-site", "chart");
+    document.head.appendChild(s);
+  };
+  document.head.appendChild(cfg);
 })();

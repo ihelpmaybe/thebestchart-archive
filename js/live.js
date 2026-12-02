@@ -1,6 +1,6 @@
 /**
  * Live from-the-bottom chart — DexScreener quotes + DexScreener daily candles.
- * No analytics. No wallets collected. Public market GETs only.
+ * Public market GETs only. No wallets. Optional anonymous visit pixel via visitors.js.
  */
 (() => {
   "use strict";
@@ -11,146 +11,10 @@
   const DEX_DAILY_VER = "12";
   const THREE_YEARS_SEC = 3 * 365 * 86400;
   const SITE = "ihelpmaybe.github.io";
-  const ASSETS = {
-    HEX: {
-      symbol: "HEX",
-      label: "HEX",
-      subtitle: "HEX · FROM THE BOTTOM",
-      token: "0x2b591e99afe9f32eaa6214f7b7629768c40eeb39",
-      pool: "0xf1f4ee610b2babb05c635f726ef8b0c568c8dc65",
-      chain: "pulsechain",
-      ammId: "uniswap",
-      upCopy: "HEX IS UP",
-      downCopy: "HEX IS DOWN",
-      shareTitleUp: "HEX IS UP",
-      shareTitleDown: "HEX IS DOWN",
-      tagline: "FROM THE BOTTOM",
-      theme: "hex",
-      logo: "assets/hex-3d-token-v5.webp",
-      dexUrl: "https://dexscreener.com/pulsechain/0xf1f4ee610b2babb05c635f726ef8b0c568c8dc65",
-    },
-    eHEX: {
-      symbol: "eHEX",
-      label: "eHEX",
-      subtitle: "BRIDGED HEX · FROM THE BOTTOM",
-      token: "0x57fde0a71132198bbec939b98976993d8d89d225",
-      pool: "0xf0ea3efe42c11c8819948ec2d3179f4084863d3f",
-      chain: "pulsechain",
-      ammId: "uniswap",
-      upCopy: "eHEX IS CLIMBING",
-      downCopy: "eHEX IS COOLING",
-      shareTitleUp: "eHEX IS CLIMBING",
-      shareTitleDown: "eHEX IS COOLING",
-      tagline: "FROM THE BOTTOM",
-      theme: "ehex",
-      logo: "assets/hex-3d-token-v5.webp",
-      dexUrl: "https://dexscreener.com/pulsechain/0xf0ea3efe42c11c8819948ec2d3179f4084863d3f",
-    },
-    PLS: {
-      symbol: "PLS",
-      label: "PLS",
-      subtitle: "PULSECHAIN · FROM THE BOTTOM",
-      token: "0xa1077a294dde1b09bb078844df40758a5d0f9a27",
-      pool: "0xe56043671df55de5cdf8459710433c10324de0ae",
-      chain: "pulsechain",
-      ammId: "uniswap",
-      upCopy: "PLS IS PULSING",
-      downCopy: "PLS IS COOLING",
-      shareTitleUp: "PLS IS PULSING",
-      shareTitleDown: "PLS IS COOLING",
-      tagline: "FROM THE BOTTOM",
-      theme: "pls",
-      logo: "assets/hex-3d-token-v5.webp",
-      dexUrl: "https://dexscreener.com/pulsechain/0xe56043671df55de5cdf8459710433c10324de0ae",
-    },
-    PLSX: {
-      symbol: "PLSX",
-      label: "PLSX",
-      subtitle: "PULSEX · FROM THE BOTTOM",
-      token: "0x95b303987a60c71504d99aa1b13b4da07b0790ab",
-      pool: "0x1b45b9148791d3a104184cd5dfe5ce57193a3ee9",
-      chain: "pulsechain",
-      ammId: "uniswap",
-      upCopy: "PLSX IS UP",
-      downCopy: "PLSX IS DOWN",
-      shareTitleUp: "PLSX IS UP",
-      shareTitleDown: "PLSX IS DOWN",
-      tagline: "FROM THE BOTTOM",
-      theme: "plsx",
-      logo: "assets/hex-3d-token-v5.webp",
-      dexUrl: "https://dexscreener.com/pulsechain/0x1b45b9148791d3a104184cd5dfe5ce57193a3ee9",
-    },
-    INC: {
-      symbol: "INC",
-      label: "INC",
-      subtitle: "INCENTIVE · FROM THE BOTTOM",
-      token: "0x2fa878ab3f87cc1c9737fc071108f904c0b0c95d",
-      pool: "0xf808bb6265e9ca27002c0a04562bf50d4fe37eaa",
-      chain: "pulsechain",
-      ammId: "uniswap",
-      upCopy: "INC IS UP",
-      downCopy: "INC IS DOWN",
-      shareTitleUp: "INC IS UP",
-      shareTitleDown: "INC IS DOWN",
-      tagline: "FROM THE BOTTOM",
-      theme: "inc",
-      logo: "assets/hex-3d-token-v5.webp",
-      dexUrl: "https://dexscreener.com/pulsechain/0xf808bb6265e9ca27002c0a04562bf50d4fe37eaa",
-    },
-    pDAI: {
-      symbol: "pDAI",
-      label: "pDAI",
-      subtitle: "MEME · FROM THE BOTTOM",
-      token: "0x75c84ca7ec3f14e4f53acabf6edd628cd1b22bc1",
-      pool: "0x25687d10560849173d3bcce0f67ec930517f35d4",
-      chain: "pulsechain",
-      ammId: "uniswap",
-      upCopy: "pDAI IS UP",
-      downCopy: "pDAI IS DOWN",
-      shareTitleUp: "pDAI IS UP",
-      shareTitleDown: "pDAI IS DOWN",
-      tagline: "FROM THE BOTTOM",
-      theme: "pdai",
-      logo: "assets/hex-3d-token-v5.webp",
-      dexUrl: "https://dexscreener.com/pulsechain/0x25687d10560849173d3bcce0f67ec930517f35d4",
-    },
-    pCOCK: {
-      symbol: "pCOCK",
-      label: "pCOCK",
-      subtitle: "MEME · FROM THE BOTTOM",
-      token: "0xc10a4ed9b4042222d69ff0b374eddd47ed90fc1f",
-      // Main WPLS pair (DexScreener face) — not the thinner secondary pool
-      pool: "0x03250e1f707e9fb1cd41b8c2696c0e8eab5b42de",
-      chain: "pulsechain",
-      ammId: "uniswap",
-      upCopy: "pCOCK IS UP",
-      downCopy: "pCOCK IS DOWN",
-      shareTitleUp: "pCOCK IS UP",
-      shareTitleDown: "pCOCK IS DOWN",
-      tagline: "FROM THE BOTTOM",
-      theme: "pcock",
-      logo: "assets/hex-3d-token-v5.webp",
-      dexUrl: "https://dexscreener.com/pulsechain/0x03250e1f707e9fb1cd41b8c2696c0e8eab5b42de",
-    },
-    ProveX: {
-      symbol: "PRVX",
-      label: "PRVX",
-      subtitle: "PROVEX · FROM THE BOTTOM",
-      token: "0xf6f8db0aba00007681f8faf16a0fda1c9b030b11",
-      pool: "0x7f681a5ad615238357ba148c281e2eaefd2de55a",
-      chain: "pulsechain",
-      ammId: "uniswap",
-      upCopy: "PRVX IS PROVING IT",
-      downCopy: "PRVX IS PROVING PATIENCE",
-      shareTitleUp: "PRVX IS PROVING IT",
-      shareTitleDown: "PRVX IS PROVING PATIENCE",
-      tagline: "THE PROOF FROM THE LOW",
-      cycleKicker: "PRVX PROOF METER",
-      theme: "provex",
-      logo: "assets/hex-3d-token-v5.webp",
-      dexUrl: "https://dexscreener.com/pulsechain/0x7f681a5ad615238357ba148c281e2eaefd2de55a",
-    },
-  };
+  const ASSETS = window.FTB_ASSETS;
+  if (!ASSETS || !ASSETS.HEX) {
+    throw new Error("FTB_ASSETS missing — load js/assets.js before live.js");
+  }
 
   let current = "HEX";
   let timer = 0;
@@ -643,8 +507,20 @@
     });
     $("bottom-performance")?.closest(".card")?.classList.remove("is-up", "is-down");
     $("pulse-change")?.closest(".pulse")?.classList.remove("is-up", "is-down");
+    setBrandLogo(asset);
+  }
+
+  /** HEX / eHEX only — never show the HEX coin on other tabs. */
+  function setBrandLogo(asset) {
     const logo = $("brand-asset-logo");
-    if (logo) logo.src = asset.logo;
+    if (!logo) return;
+    if (asset && asset.logo) {
+      logo.hidden = false;
+      logo.src = asset.logo;
+    } else {
+      logo.hidden = true;
+      logo.removeAttribute("src");
+    }
   }
 
   /** $ bottom is the left-edge wick (daily low). */
@@ -1036,8 +912,7 @@
     $("pulse-change")?.closest(".pulse")?.classList.add("is-brand");
     $("pulse-change")?.closest(".pulse")?.classList.remove("is-up", "is-down");
 
-    const logo = $("brand-asset-logo");
-    if (logo) logo.src = asset.logo;
+    setBrandLogo(asset);
 
     updateChart({ ...payload, asset, series }, up);
     updateCycle(multiple);
@@ -1463,10 +1338,12 @@
     ctx.restore();
 
     let logo = null;
-    try {
-      logo = await loadImage(asset.logo);
-    } catch (_) {
-      logo = null;
+    if (asset.logo) {
+      try {
+        logo = await loadImage(asset.logo);
+      } catch (_) {
+        logo = null;
+      }
     }
     if (logo) {
       ctx.save();
@@ -1484,14 +1361,15 @@
     roundRect(ctx, 36, 28, W - 72, 96, 28);
     ctx.stroke();
 
+    const titleX = logo ? 140 : 56;
     if (logo) ctx.drawImage(logo, 56, 44, 64, 64);
 
     ctx.fillStyle = "#fff";
     ctx.font = "800 36px Sora, Manrope, sans-serif";
-    ctx.fillText(asset.label, 140, 72);
+    ctx.fillText(asset.label, titleX, 72);
     ctx.fillStyle = "rgba(255,255,255,0.72)";
     ctx.font = "700 15px Manrope, sans-serif";
-    ctx.fillText(asset.tagline + "  ·  " + SITE, 140, 100);
+    ctx.fillText(asset.tagline + "  ·  " + SITE, titleX, 100);
 
     ctx.fillStyle = "rgba(255,255,255,0.9)";
     ctx.font = "800 18px Manrope, sans-serif";
@@ -1643,6 +1521,13 @@
       if (key && key !== current) refresh(key);
     });
     $("quick-share")?.addEventListener("click", () => openShare("today"));
+    const openHelp = () => $("help-dialog")?.showModal();
+    $("open-help")?.addEventListener("click", openHelp);
+    $("foot-help")?.addEventListener("click", openHelp);
+    $("close-help")?.addEventListener("click", () => $("help-dialog")?.close());
+    $("help-dialog")?.addEventListener("click", (e) => {
+      if (e.target === $("help-dialog")) $("help-dialog").close();
+    });
     $("share-today")?.addEventListener("click", () => {
       shareMode = "today";
       syncShareModeButtons();
