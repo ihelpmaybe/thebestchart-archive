@@ -1,0 +1,174 @@
+@font-face {
+  font-family: Sora;
+  font-weight: 600 800;
+  font-display: swap;
+  src: url("../assets/sora.woff2") format("woff2");
+}
+@font-face {
+  font-family: Manrope;
+  font-weight: 500 700;
+  font-display: swap;
+  src: url("../assets/manrope.woff2") format("woff2");
+}
+
+:root {
+  --bg0: #6a0014;
+  --bg1: #c70024;
+  --bg2: #ff007a;
+  --panel: rgba(18, 0, 8, 0.42);
+  --panel-border: rgba(255, 255, 255, 0.14);
+  --text: #fff;
+  --muted: rgba(255, 238, 241, 0.7);
+  --faint: rgba(255, 255, 255, 0.45);
+  --pink: #ff5d8e;
+  --safe-top: env(safe-area-inset-top, 0px);
+  --safe-bottom: env(safe-area-inset-bottom, 0px);
+  --pad: clamp(8px, 1.4vw, 16px);
+  --radius: 16px;
+  --font-display: Sora, Manrope, system-ui, sans-serif;
+  --font-body: Manrope, system-ui, sans-serif;
+}
+
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+}
+
+html,
+body {
+  margin: 0;
+  padding: 0;
+  min-height: 100%;
+  height: 100%;
+  width: 100%;
+}
+
+body {
+  color: var(--text);
+  font: 500 15px/1.45 var(--font-body);
+  /* Default = HEX.com gradient on #111 — magenta, not fire-engine red */
+  --brand: #ff00ff;
+  --brand-soft: rgba(255, 0, 255, 0.4);
+  background:
+    radial-gradient(900px 680px at 0% 8%, rgba(255, 219, 1, 0.32), transparent 52%),
+    radial-gradient(820px 620px at 55% 0%, rgba(255, 15, 111, 0.5), transparent 58%),
+    radial-gradient(900px 700px at 100% 12%, rgba(255, 0, 255, 0.58), transparent 60%),
+    linear-gradient(128deg, #1a0a18 0%, #111111 48%, #1a0024 100%);
+  background-attachment: fixed;
+  transition: background 0.45s ease;
+  -webkit-font-smoothing: antialiased;
+  overflow-x: hidden;
+}
+/* Asset brand shells — chart + page stay this color always */
+html[data-theme="hex"],
+body[data-theme="hex"] {
+  --brand: #ff00ff;
+  --brand-soft: rgba(255, 0, 255, 0.4);
+  background:
+    radial-gradient(900px 680px at 0% 8%, rgba(255, 219, 1, 0.32), transparent 52%),
+    radial-gradient(820px 620px at 55% 0%, rgba(255, 15, 111, 0.5), transparent 58%),
+    radial-gradient(900px 700px at 100% 12%, rgba(255, 0, 255, 0.58), transparent 60%),
+    linear-gradient(128deg, #1a0a18 0%, #111111 48%, #1a0024 100%) !important;
+  background-attachment: fixed !important;
+}
+html[data-theme="ehex"],
+body[data-theme="ehex"] {
+  --brand: #c77dff;
+  --brand-soft: rgba(199, 125, 255, 0.45);
+  background:
+    radial-gradient(1100px 760px at -8% 10%, rgba(180, 80, 255, 0.55), transparent 62%),
+    radial-gradient(900px 640px at 92% 0%, rgba(90, 30, 160, 0.8), transparent 68%),
+    radial-gradient(720px 520px at 50% 100%, rgba(40, 10, 80, 0.55), transparent 70%),
+    linear-gradient(132deg, #7b2cff 0%, #4a148c 48%, #1a0533 100%) !important;
+  background-attachment: fixed !important;
+}
+html[data-theme="provex"],
+body[data-theme="provex"] {
+  --brand: #ff8c32;
+  --brand-soft: rgba(255, 140, 50, 0.45);
+  background:
+    radial-gradient(1100px 760px at -8% 10%, rgba(255, 140, 50, 0.5), transparent 62%),
+    radial-gradient(900px 640px at 92% 0%, rgba(180, 60, 10, 0.75), transparent 68%),
+    radial-gradient(720px 520px at 50% 100%, rgba(40, 12, 0, 0.6), transparent 70%),
+    linear-gradient(132deg, #e86a12 0%, #8a3a08 48%, #1a0800 100%) !important;
+  background-attachment: fixed !important;
+}
+html[data-theme="inc"],
+body[data-theme="inc"] {
+  --brand: #3dff9a;
+  --brand-soft: rgba(61, 255, 154, 0.45);
+  background:
+    radial-gradient(1100px 760px at -8% 10%, rgba(61, 255, 154, 0.45), transparent 62%),
+    radial-gradient(900px 640px at 92% 0%, rgba(10, 140, 70, 0.75), transparent 68%),
+    radial-gradient(720px 520px at 50% 100%, rgba(3, 40, 20, 0.55), transparent 70%),
+    linear-gradient(132deg, #1fd67a 0%, #0a8a4a 48%, #031a0c 100%) !important;
+  background-attachment: fixed !important;
+}
+html[data-theme="pls"],
+body[data-theme="pls"] {
+  /* Original Pulse face: purple shell + cyan climb line */
+  --brand: #2ec8ff;
+  --brand-soft: rgba(46, 200, 255, 0.45);
+  background:
+    radial-gradient(1100px 760px at -6% 8%, rgba(255, 40, 180, 0.55), transparent 60%),
+    radial-gradient(900px 640px at 95% 0%, rgba(120, 40, 220, 0.7), transparent 66%),
+    radial-gradient(720px 520px at 45% 100%, rgba(30, 10, 80, 0.55), transparent 70%),
+    linear-gradient(132deg, #6b1aff 0%, #3a0a7a 42%, #14022e 100%) !important;
+  background-attachment: fixed !important;
+}
+html[data-theme="plsx"],
+body[data-theme="plsx"] {
+  --brand: #00e5c0;
+  --brand-soft: rgba(0, 229, 192, 0.45);
+  background:
+    radial-gradient(1100px 760px at -8% 10%, rgba(0, 229, 192, 0.4), transparent 62%),
+    radial-gradient(900px 640px at 92% 0%, rgba(0, 90, 80, 0.8), transparent 68%),
+    radial-gradient(720px 520px at 50% 100%, rgba(2, 20, 22, 0.7), transparent 70%),
+    linear-gradient(132deg, #0a8a78 0%, #044840 48%, #021412 100%) !important;
+  background-attachment: fixed !important;
+}
+html[data-theme="pdai"],
+body[data-theme="pdai"] {
+  --brand: #ffe14a;
+  --brand-soft: rgba(255, 225, 74, 0.5);
+  background:
+    radial-gradient(1100px 760px at -8% 10%, rgba(255, 220, 40, 0.55), transparent 58%),
+    radial-gradient(900px 640px at 92% 0%, rgba(110, 62, 18, 0.92), transparent 66%),
+    radial-gradient(720px 520px at 50% 100%, rgba(42, 24, 10, 0.85), transparent 70%),
+    linear-gradient(132deg, #c9a000 0%, #6b3e14 42%, #2a1608 100%) !important;
+  background-attachment: fixed !important;
+}
+html[data-theme="pcock"],
+body[data-theme="pcock"] {
+  --brand: #e8eef8;
+  --brand-soft: rgba(232, 238, 248, 0.4);
+  background:
+    radial-gradient(1100px 760px at -8% 10%, rgba(200, 210, 230, 0.28), transparent 62%),
+    radial-gradient(900px 640px at 92% 0%, rgba(40, 50, 70, 0.85), transparent 68%),
+    radial-gradient(720px 520px at 50% 100%, rgba(8, 10, 16, 0.7), transparent 70%),
+    linear-gradient(132deg, #4a5568 0%, #1e2430 48%, #0a0c12 100%) !important;
+  background-attachment: fixed !important;
+}
+html[data-theme="meme"],
+body[data-theme="meme"] {
+  --brand: #2fe0c0;
+  --brand-soft: rgba(47, 224, 192, 0.4);
+  background:
+    radial-gradient(1000px 720px at -8% 12%, rgba(47, 224, 192, 0.55), transparent 66%),
+    radial-gradient(850px 620px at 90% 8%, rgba(10, 106, 120, 0.75), transparent 70%),
+    radial-gradient(720px 520px at 55% 100%, rgba(3, 24, 32, 0.6), transparent 72%),
+    linear-gradient(128deg, #0a6a78 0%, #064850 48%, #031820 100%) !important;
+  background-attachment: fixed !important;
+}
+
+button,
+select {
+  font: inherit;
+  color: inherit;
+}
+
+a {
+  color: inherit;
+}
+
