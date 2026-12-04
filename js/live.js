@@ -55,7 +55,12 @@
         window.setTimeout(start, 50);
         return;
       }
-      L.ensureChart();
+      try {
+        L.ensureChart();
+      } catch (err) {
+        console.error("[live] chart init", err);
+        L.setStatus("Chart init failed — retrying quotes", "error");
+      }
       L.wire();
       L.refresh(L.readAssetFromUrl() || "HEX");
       L.timer = window.setInterval(() => L.refresh(L.current), L.REFRESH_MS);

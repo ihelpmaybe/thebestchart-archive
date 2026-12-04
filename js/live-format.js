@@ -82,7 +82,7 @@
     const t = Number(unix);
     if (!Number.isFinite(t) || t <= 0) return "—";
     const d = new Date(t * 1000);
-    return `${d.getUTCDate()} ${L.L.MONTHS[d.getUTCMonth()]} ${d.getUTCFullYear()}`;
+    return `${d.getUTCDate()} ${L.MONTHS[d.getUTCMonth()]} ${d.getUTCFullYear()}`;
   }
 
   L.bottomFact = function bottomFact(series) {

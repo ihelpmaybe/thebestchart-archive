@@ -146,7 +146,7 @@
       wickDownColor: "#ff4d6d",
       priceScaleId: "unused",
       visible: false,
-      priceFormat: PCT_PRICE_FORMAT,
+      priceFormat: L.PCT_PRICE_FORMAT,
     });
 
     L.areaSeries = L.addSeriesCompat("area", {
@@ -158,7 +158,7 @@
       lastValueVisible: true,
       baseLineVisible: false,
       priceScaleId: "left",
-      priceFormat: PCT_PRICE_FORMAT,
+      priceFormat: L.PCT_PRICE_FORMAT,
     });
 
     let resizeRaf = 0;
@@ -336,7 +336,7 @@
       bottomColor: c.bottomColor,
       crosshairMarkerBorderColor: c.marker,
       priceLineColor: c.lineColor,
-      priceFormat: PCT_PRICE_FORMAT,
+      priceFormat: L.PCT_PRICE_FORMAT,
       lastValueVisible: false,
       priceLineVisible: false,
       baseLineVisible: false,
