@@ -98,11 +98,48 @@
     return `ALL-TIME LOW ${L.fmtPrice(price)} · ${L.fmtDay(time)}`;
   }
 
+  L.safeHttps = function safeHttps(url) {
+    try {
+      const u = new URL(String(url || ""), location.href);
+      if (u.protocol === "https:") return u.href;
+    } catch (_) {
+      /* ignore */
+    }
+    return "";
+  }
+
   L.setStatus = function setStatus(text, state = "ok") {
     const el = L.$("status");
     if (!el) return;
     el.dataset.state = state;
-    el.innerHTML = text;
+    el.textContent = text;
+  }
+
+  /** Build status with optional trailing https link (no HTML strings). */
+  L.setStatusLive = function setStatusLive(parts, href, linkText, state = "ok") {
+    const el = L.$("status");
+    if (!el) return;
+    el.dataset.state = state;
+    el.replaceChildren();
+    for (const part of parts) {
+      if (part && typeof part === "object" && part.strong) {
+        const s = document.createElement("strong");
+        s.textContent = part.strong;
+        el.appendChild(s);
+      } else {
+        el.appendChild(document.createTextNode(String(part ?? "")));
+      }
+    }
+    const safe = L.safeHttps(href);
+    if (safe && linkText) {
+      el.appendChild(document.createTextNode(" "));
+      const a = document.createElement("a");
+      a.href = safe;
+      a.target = "_blank";
+      a.rel = "noopener noreferrer";
+      a.textContent = linkText;
+      el.appendChild(a);
+    }
   }
 
   L.setText = function setText(id, text) {

@@ -102,9 +102,10 @@
     L.updateChart({ ...payload, asset, series }, up);
     L.updateCycle(multiple);
 
-    L.setStatus(
-      `<strong>LIVE</strong> · DexScreener · ${L.atlLine(bottom, fact.time)} · ` +
-        `<a href="${quote.url || asset.dexUrl}" target="_blank" rel="noopener noreferrer">pair</a>`,
+    L.setStatusLive(
+      [{ strong: "LIVE" }, ` · DexScreener · ${L.atlLine(bottom, fact.time)} ·`],
+      quote.url || asset.dexUrl,
+      "pair",
       "ok"
     );
     document.title = `${asset.label} From The Bottom · ${L.SITE}`;

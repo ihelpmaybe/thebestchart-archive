@@ -288,10 +288,24 @@
       const when = last ? new Date(last.t * 1000).toISOString().replace("T", " ").slice(0, 16) + "Z" : "—";
       const proof = L.$("chart-proof");
       if (proof) {
-        proof.innerHTML =
-          `${L.atlLine(bottom, payload.bottomTime)} · ${srcTag} · ${bars.length} daily bars · ` +
-          `last ${L.fmtPrice(last?.c)} @ ${when} · Dex spot ${L.fmtPrice(quote.priceUsd)} · ` +
-          `<a href="${quote.url || asset.dexUrl}" target="_blank" rel="noopener noreferrer">verify on DexScreener</a>`;
+        proof.replaceChildren();
+        proof.appendChild(
+          document.createTextNode(
+            `${L.atlLine(bottom, payload.bottomTime)} · ${srcTag} · ${bars.length} daily bars · ` +
+              `last ${L.fmtPrice(last?.c)} @ ${when} · Dex spot ${L.fmtPrice(quote.priceUsd)} · `
+          )
+        );
+        const safe = L.safeHttps(quote.url || asset.dexUrl);
+        if (safe) {
+          const a = document.createElement("a");
+          a.href = safe;
+          a.target = "_blank";
+          a.rel = "noopener noreferrer";
+          a.textContent = "verify on DexScreener";
+          proof.appendChild(a);
+        } else {
+          proof.appendChild(document.createTextNode("verify on DexScreener"));
+        }
       }
     }
 
