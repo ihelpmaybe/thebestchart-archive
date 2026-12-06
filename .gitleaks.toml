@@ -1,0 +1,12 @@
+# Gitleaks — public token contract addresses are not secrets
+title = "thebestchart-archive"
+
+[[allowlists]]
+description = "On-chain token addresses in static asset maps"
+regexes = [
+  '''(?i)0x[a-f0-9]{40}'''
+]
+paths = [
+  '''js/assets\.js$''',
+  '''js/live\.js$'''
+]
