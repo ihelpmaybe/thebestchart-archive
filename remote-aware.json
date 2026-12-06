@@ -1,0 +1,18 @@
+{
+  "schema": 1,
+  "id": "thebestchart-archive",
+  "name": "From The Bottom",
+  "visit_slug": "chart",
+  "public": true,
+  "repo": "https://github.com/ihelpmaybe/thebestchart-archive",
+  "faces": [
+    { "role": "hub", "url": "https://ihelpmaybe.github.io/thebestchart-archive/" }
+  ],
+  "health_url": null,
+  "dependabot": true,
+  "package_dirs": [],
+  "footer": true,
+  "analytics": true,
+  "sealed": false,
+  "notes": "Static GitHub Pages face. Spot quotes from DexScreener; daily bars from vendored data/dex-daily JSON refreshed by tools/fetch-dex-daily.py. No wallet connect."
+}

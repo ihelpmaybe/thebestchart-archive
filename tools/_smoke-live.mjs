@@ -17,12 +17,21 @@ function el(id) {
       hidden: false,
       style: {},
       dataset: {},
-      classList: { add() {}, remove() {}, contains() { return false; } },
+      classList: { add() {}, remove() {}, contains() { return false; }, toggle() {} },
       setAttribute() {},
       getAttribute() { return null; },
       querySelectorAll() { return []; },
       querySelector() { return null; },
-      appendChild() { return null; },
+      appendChild(child) { return child || null; },
+      replaceChildren(...kids) {
+        this.textContent = kids
+          .map((k) => {
+            if (k == null) return "";
+            if (typeof k === "string" || typeof k === "number") return String(k);
+            return k.textContent || "";
+          })
+          .join("");
+      },
       addEventListener() {},
       closest() { return null; },
       removeAttribute() {},
@@ -103,6 +112,12 @@ const sandbox = {
     getElementById: (id) => el(id),
     querySelectorAll: () => [],
     querySelector: () => null,
+    createElement: (tag) => {
+      const n = el(`el-${tag}-${Math.random().toString(36).slice(2, 7)}`);
+      n.tagName = String(tag).toUpperCase();
+      return n;
+    },
+    createTextNode: (text) => ({ textContent: String(text ?? ""), nodeType: 3 }),
     addEventListener() {},
     body: {
       dataset: {},

@@ -1,0 +1,7 @@
+User-agent: *
+Allow: /
+Disallow: /analytics.html
+Disallow: /tools/
+Disallow: /data/
+
+Sitemap: https://ihelpmaybe.github.io/thebestchart-archive/sitemap.xml

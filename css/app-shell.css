@@ -2,6 +2,7 @@
   min-height: 100dvh;
   min-height: 100vh;
   width: 100%;
+  max-width: 100%;
   display: flex;
   flex-direction: column;
   padding:
@@ -9,9 +10,9 @@
     var(--pad)
     calc(var(--pad) + var(--safe-bottom));
   gap: 10px;
-  max-width: none;
   margin: 0;
-  width: 100%;
+  overflow-x: clip;
+  box-sizing: border-box;
 }
 
 .sr-only {
@@ -66,6 +67,9 @@
   background: rgba(0, 0, 0, 0.38);
   border: 1px solid rgba(255, 255, 255, 0.12);
   flex: 0 0 auto;
+  min-width: 0;
+  max-width: 100%;
+  box-sizing: border-box;
 }
 .tabs-bar .share-btn {
   flex: none;
@@ -123,6 +127,7 @@
   align-items: center;
   flex: 1 1 auto;
   min-width: 0;
+  max-width: 100%;
 }
 .tab-group {
   display: inline-flex;
@@ -132,6 +137,7 @@
   border-radius: 999px;
   background: rgba(0, 0, 0, 0.28);
   border: 1px solid rgba(255, 255, 255, 0.1);
+  flex: 0 0 auto;
 }
 .tab-group .lbl {
   writing-mode: vertical-rl;
@@ -447,7 +453,10 @@
   font-weight: 700;
   letter-spacing: 0.04em;
   color: rgba(255, 238, 241, 0.72);
-  white-space: nowrap;
+  white-space: normal;
+  overflow-wrap: anywhere;
+  text-align: center;
+  max-width: 100%;
 }
 .foot-tagline a {
   color: rgba(255, 238, 241, 0.92);
@@ -709,6 +718,8 @@ a.foot-surveys:focus-visible {
     overflow-x: auto;
     flex-wrap: nowrap;
     padding-bottom: 2px;
+    -webkit-overflow-scrolling: touch;
+    overscroll-behavior-x: contain;
   }
   .brand h1 {
     font-size: 15px;
@@ -716,5 +727,27 @@ a.foot-surveys:focus-visible {
   .brand img {
     width: 44px;
     height: 44px;
+  }
+}
+
+@media (max-width: 360px) {
+  .tabs-bar {
+    flex-direction: column;
+    align-items: stretch;
+    border-radius: 18px;
+  }
+  .tabs-actions {
+    justify-content: flex-end;
+  }
+  .tab {
+    padding: 8px 9px;
+  }
+  .site-foot {
+    max-width: 100%;
+    min-width: 0;
+  }
+  #ihmb-footer {
+    max-width: 100%;
+    overflow-wrap: anywhere;
   }
 }

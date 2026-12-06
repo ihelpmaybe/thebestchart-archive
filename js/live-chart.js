@@ -307,6 +307,15 @@
           proof.appendChild(document.createTextNode("verify on DexScreener"));
         }
       }
+      const host = L.$("chart-host");
+      if (host) {
+        const proofText = (proof?.textContent || "").replace(/\s+/g, " ").trim();
+        host.setAttribute(
+          "aria-label",
+          `${asset.label} from-the-bottom performance chart` +
+            (proofText ? ` · ${proofText}` : "")
+        );
+      }
     }
 
     // HARD: bar 0 = 0% (the daily low). Later bars = % above that low. Never start mid/high.

@@ -65,7 +65,9 @@
     L.stopReveal();
     const gen = L.revealGen;
     const pane = L.plotPaneEl();
-    if (!pane || !L.areaSeries) {
+    const reduceMotion =
+      typeof matchMedia === "function" && matchMedia("(prefers-reduced-motion: reduce)").matches;
+    if (!pane || !L.areaSeries || reduceMotion) {
       L.areaSeries?.applyOptions({ lastValueVisible: true, priceLineVisible: true });
       return;
     }

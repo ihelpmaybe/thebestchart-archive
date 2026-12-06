@@ -1,7 +1,10 @@
 __pycache__/
+.env
+.env.*
 _*.bin
 _*.js
 _*.json
 _*.py
+!tools/dex_daily_probe.py
 tools/_smoke_json.py
 data/visitors/

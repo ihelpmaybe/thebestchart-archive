@@ -1,0 +1,12 @@
+# Weekly GitHub Actions only — this repo has no npm package.json.
+# Exact pins elsewhere; review every PR — no automerge.
+version: 2
+updates:
+  - package-ecosystem: github-actions
+    directory: "/"
+    schedule:
+      interval: weekly
+      day: monday
+    open-pull-requests-limit: 3
+    labels:
+      - dependencies

@@ -1,7 +1,7 @@
-"""Fetch DexScreener GetBars (daily) into same-origin JSON for the static page.
+"""Fetch DexScreener daily USD bars into same-origin JSON for the static page.
 
 feed.dexscreener.com has no CORS, so the browser cannot call it.
-This script is the Dex candle hose; live.js reads the dumped files + live Dex spot.
+This script is the candle hose; the live page reads the dumped files + live Dex spot.
 """
 from __future__ import annotations
 
@@ -9,10 +9,11 @@ import json
 import sys
 from pathlib import Path
 
-ROOT = Path(__file__).resolve().parents[1]
-sys.path.insert(0, str(ROOT))
+TOOLS = Path(__file__).resolve().parent
+ROOT = TOOLS.parent
+sys.path.insert(0, str(TOOLS))
 
-from _probe_daily import build, fetch, parse_bars  # noqa: E402
+from dex_daily_probe import build, fetch, parse_bars  # noqa: E402
 
 OUT = ROOT / "data" / "dex-daily"
 # Dex hands back about three years. Keep that window, and never let a short
@@ -98,7 +99,7 @@ def main() -> None:
             "quote": quote,
             "days": days,
         }
-        path.write_text(json.dumps(payload, separators=(",", ":")))
+        path.write_text(json.dumps(payload, separators=(",", ":")), encoding="utf-8")
         span = (days[-1]["t"] - days[0]["t"]) / 86400
         print(
             f"{name} bars={len(days)} span={span:.0f}d "

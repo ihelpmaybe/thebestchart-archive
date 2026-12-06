@@ -8,10 +8,32 @@
   const L = window.FTB_LIVE;
   if (!L) throw new Error("FTB_LIVE missing — load js/live-format.js first");
   L.wire = function wire() {
-    document.querySelectorAll('[role="tab"]').forEach((btn) => {
-      btn.addEventListener("click", () => {
-        const key = btn.getAttribute("data-asset");
-        if (key) L.refresh(key);
+    const tabs = [...document.querySelectorAll('[role="tab"]')];
+    const activateTab = (btn) => {
+      const key = btn?.getAttribute("data-asset");
+      if (key) L.refresh(key);
+      btn?.focus();
+    };
+    tabs.forEach((btn, index) => {
+      btn.setAttribute("aria-controls", "panel-main");
+      btn.id = btn.id || `tab-${btn.getAttribute("data-asset") || index}`;
+      btn.tabIndex = btn.getAttribute("aria-selected") === "true" ? 0 : -1;
+      btn.addEventListener("click", () => activateTab(btn));
+      btn.addEventListener("keydown", (e) => {
+        if (!tabs.length) return;
+        const i = tabs.indexOf(btn);
+        let next = -1;
+        if (e.key === "ArrowRight" || e.key === "ArrowDown") next = (i + 1) % tabs.length;
+        else if (e.key === "ArrowLeft" || e.key === "ArrowUp") next = (i - 1 + tabs.length) % tabs.length;
+        else if (e.key === "Home") next = 0;
+        else if (e.key === "End") next = tabs.length - 1;
+        else if (e.key === "Enter" || e.key === " ") {
+          e.preventDefault();
+          activateTab(btn);
+          return;
+        } else return;
+        e.preventDefault();
+        activateTab(tabs[next]);
       });
     });
     window.addEventListener("hashchange", () => {

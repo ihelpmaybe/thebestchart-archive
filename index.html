@@ -4,30 +4,37 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
   <title>From The Bottom · HEX / PulseChain</title>
-  <meta name="description" content="Live from-the-bottom chart for HEX, eHEX, PLS, PLSX, and friends. Public market data only. No accounts. Tip jar + surveys.">
+  <meta name="description" content="Live from-the-bottom chart for HEX, eHEX, PLS, PLSX, and friends. Public market data only. No accounts. Tip jar + surveys. Not financial advice.">
   <meta name="theme-color" content="#000000">
   <meta name="color-scheme" content="dark">
   <meta name="referrer" content="no-referrer">
   <meta name="robots" content="index,follow">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; base-uri 'self'; object-src 'none'; frame-ancestors 'none'; img-src 'self' data: blob: https:; font-src 'self'; style-src 'self' 'unsafe-inline'; script-src 'self' 'unsafe-inline' https://ihelpmaybe.github.io; connect-src 'self' https://api.dexscreener.com https://docs.google.com https://script.google.com https://script.googleusercontent.com https://ihelpmaybe.github.io; form-action 'self'">
   <link rel="canonical" href="https://ihelpmaybe.github.io/thebestchart-archive/">
   <meta property="og:type" content="website">
   <meta property="og:site_name" content="From The Bottom">
   <meta property="og:title" content="From The Bottom · HEX / PulseChain">
-  <meta property="og:description" content="Live from-the-bottom multiples and charts. Public data only. No accounts.">
+  <meta property="og:description" content="Live from-the-bottom multiples and charts. Public data only. No accounts. Not financial advice.">
   <meta property="og:url" content="https://ihelpmaybe.github.io/thebestchart-archive/">
-  <meta property="og:image" content="https://ihelpmaybe.github.io/hub-icons/from-the-bottom.svg">
-  <meta name="twitter:card" content="summary">
+  <meta property="og:image" content="https://ihelpmaybe.github.io/thebestchart-archive/og.png">
+  <meta property="og:image:width" content="1200">
+  <meta property="og:image:height" content="630">
+  <meta name="twitter:card" content="summary_large_image">
   <meta name="twitter:title" content="From The Bottom · HEX / PulseChain">
-  <meta name="twitter:description" content="Live from-the-bottom multiples and charts. Public data only. No accounts.">
+  <meta name="twitter:description" content="Live from-the-bottom multiples and charts. Public data only. No accounts. Not financial advice.">
+  <meta name="twitter:image" content="https://ihelpmaybe.github.io/thebestchart-archive/og.png">
   <script type="application/ld+json">
     {
       "@context": "https://schema.org",
       "@type": "WebApplication",
       "name": "From The Bottom",
+      "alternateName": "thebestchart-archive",
       "url": "https://ihelpmaybe.github.io/thebestchart-archive/",
-      "description": "Live from-the-bottom multiples and charts for HEX and PulseChain markets. Public data only.",
+      "description": "Live from-the-bottom multiples and charts for HEX and PulseChain markets. Public data only. Not financial advice.",
       "applicationCategory": "FinanceApplication",
       "operatingSystem": "Web",
+      "isAccessibleForFree": true,
+      "offers": { "@type": "Offer", "price": "0", "priceCurrency": "USD" },
       "isPartOf": {
         "@type": "WebSite",
         "name": "ihelpmaybe",
@@ -37,10 +44,10 @@
   </script>
   <link rel="icon" type="image/webp" href="assets/hex-3d-token-v5.webp">
   <link rel="apple-touch-icon" href="assets/hex-3d-token-v5.webp">
-  <link rel="stylesheet" href="css/app.css?v=3">
+  <link rel="stylesheet" href="css/app.css?v=4">
   <style>html,body{background:#000;color:#ffeef1;margin:0}</style>
 </head>
-<body>
+<body data-ihmb-site="chart">
   <div class="app">
     <p class="status sr-only" id="status" data-state="loading" aria-live="polite">Connecting live feeds…</p>
 
@@ -83,6 +90,7 @@
       </div>
     </nav>
 
+    <div id="panel-main" role="tabpanel" aria-label="Selected asset chart and stats">
     <section class="stats">
       <article class="card">
         <p class="kicker" id="performance-direction">HEX IS UP</p>
@@ -107,7 +115,7 @@
             <span id="cycle-target-copy">OF THE 10,000X TARGET</span>
           </div>
         </div>
-        <div class="meter" id="cycle-progress-meter" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0">
+        <div class="meter" id="cycle-progress-meter" role="progressbar" aria-label="Cycle progress toward 10,000× from all-time low" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0">
           <div class="fill" id="cycle-fill"></div>
           <div class="thumb" id="cycle-thumb">—</div>
         </div>
@@ -141,10 +149,11 @@
       <div class="chart-wrap" id="chart-host" role="img" aria-label="From-the-bottom performance chart"></div>
       <p class="chart-proof" id="chart-proof">Waiting for market data…</p>
     </section>
+    </div>
 
     <footer class="site-foot">
       <p class="foot-tagline">No ads. No accounts. Just tips. · <a href="analytics.html">Analytics</a> · <button type="button" class="linkish" id="foot-help">Help</button></p>
-      <div id="ihmb-footer"></div>
+      <div id="ihmb-footer" data-ihmb-site="chart"></div>
     </footer>
   </div>
 
@@ -212,13 +221,13 @@
   <script src="js/assets.js?v=1" defer></script>
   <script src="js/lightweight-charts.standalone.production.js" defer></script>
   <script src="https://ihelpmaybe.github.io/footer.js" defer></script>
-  <script src="js/live-format.js?v=5" defer></script>
-  <script src="js/live-reveal.js?v=4" defer></script>
+  <script src="js/live-format.js?v=6" defer></script>
+  <script src="js/live-reveal.js?v=5" defer></script>
   <script src="js/live-fetch.js?v=4" defer></script>
   <script src="js/live-candles.js?v=4" defer></script>
-  <script src="js/live-chart.js?v=5" defer></script>
-  <script src="js/live-app.js?v=5" defer></script>
+  <script src="js/live-chart.js?v=6" defer></script>
+  <script src="js/live-app.js?v=6" defer></script>
   <script src="js/live-share.js?v=4" defer></script>
-  <script src="js/live.js?v=4" defer></script>
+  <script src="js/live.js?v=5" defer></script>
 </body>
 </html>

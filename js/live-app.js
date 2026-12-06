@@ -18,13 +18,21 @@
       thumb.textContent = L.fmtMult(multiple);
       thumb.style.left = Math.max(2, Math.min(98, pctOfTarget)) + "%";
     }
-    if (meter) meter.setAttribute("aria-valuenow", String(pctOfTarget));
+    if (meter) {
+      meter.setAttribute("aria-label", "Cycle progress toward 10,000× from all-time low");
+      meter.setAttribute("aria-valuenow", String(Math.round(pctOfTarget * 1000) / 1000));
+      meter.setAttribute(
+        "aria-valuetext",
+        `${L.fmtMult(multiple)} · ${pctOfTarget < 0.01 ? pctOfTarget.toFixed(3) : pctOfTarget.toFixed(2)} percent of 10,000x`
+      );
+    }
   }
 
   L.markTabs = function markTabs(assetKey) {
     document.querySelectorAll('[role="tab"]').forEach((btn) => {
       const on = btn.getAttribute("data-asset") === assetKey;
       btn.setAttribute("aria-selected", on ? "true" : "false");
+      btn.tabIndex = on ? 0 : -1;
     });
   }
 
