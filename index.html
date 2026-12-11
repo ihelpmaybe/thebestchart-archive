@@ -44,7 +44,7 @@
   </script>
   <link rel="icon" type="image/webp" href="assets/hex-3d-token-v5.webp">
   <link rel="apple-touch-icon" href="assets/hex-3d-token-v5.webp">
-  <link rel="stylesheet" href="css/app.css?v=6">
+  <link rel="stylesheet" href="css/app.css?v=7">
   <link rel="stylesheet" href="https://ihelpmaybe.github.io/footer.css?v=14">
   <style>html,body{background:#000;color:#ffeef1;margin:0}</style>
 </head>
@@ -99,7 +99,14 @@
     <section id="panel-markets" class="markets-panel" hidden aria-label="Core markets overview">
       <div class="markets-head">
         <h2 class="markets-title">The assets moving PulseChain</h2>
-        <p class="markets-sub">CORE · price · 24h · from the low</p>
+        <div class="markets-range" role="group" aria-label="Change window">
+          <button type="button" class="range-btn" data-range="24h" aria-pressed="true">24H</button>
+          <button type="button" class="range-btn" data-range="7d" aria-pressed="false">7D</button>
+          <button type="button" class="range-btn" data-range="30d" aria-pressed="false">30D</button>
+          <button type="button" class="range-btn" data-range="6m" aria-pressed="false">6M</button>
+          <button type="button" class="range-btn" data-range="1y" aria-pressed="false">Y</button>
+          <button type="button" class="range-btn" data-range="atl" aria-pressed="false">ATL</button>
+        </div>
       </div>
       <div id="markets-grid" class="markets-grid" role="list"></div>
     </section>
@@ -186,7 +193,7 @@
         <section>
           <h4>What each control does</h4>
           <ul>
-            <li><strong>Markets</strong> — 2×3 CORE overview (HEX, eHEX, PLS, PLSX, INC, PRVX). Tap a card for the full chart.</li>
+            <li><strong>Markets</strong> — 2×3 CORE overview (HEX, eHEX, PLS, PLSX, INC, PRVX) with 24H / 7D / 30D / 6M / Y / ATL change windows. Tap a card for the full chart.</li>
             <li><strong>Asset tabs</strong> — switch HEX, eHEX, PLS, PLSX, INC, PRVX, pDAI, pCOCK. Theme colors follow the tab.</li>
             <li><strong>Bottom multiple</strong> — how many times price is above that asset’s dollar all-time low in the loaded daily history.</li>
             <li><strong>Cycle meter</strong> — linear progress toward a 10,000× climb from that low (a scoreboard, not a prediction).</li>
@@ -242,8 +249,8 @@
   <script src="js/live-candles.js?v=4" defer></script>
   <script src="js/live-chart.js?v=6" defer></script>
   <script src="js/live-app.js?v=7" defer></script>
-  <script src="js/live-markets.js?v=2" defer></script>
+  <script src="js/live-markets.js?v=3" defer></script>
   <script src="js/live-share.js?v=4" defer></script>
-  <script src="js/live.js?v=6" defer></script>
+  <script src="js/live.js?v=7" defer></script>
 </body>
 </html>

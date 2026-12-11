@@ -41,6 +41,7 @@
       L.setViewMode("chart", { skipRefresh: true });
       L.refresh(L.current || "HEX");
     });
+    L.wireMarketsRange?.();
     window.addEventListener("hashchange", () => {
       if (L.isMarketsHash()) {
         if (L.viewMode !== "markets") L.setViewMode("markets");
