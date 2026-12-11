@@ -16,9 +16,9 @@ sys.path.insert(0, str(TOOLS))
 from dex_daily_probe import build, fetch, parse_bars  # noqa: E402
 
 OUT = ROOT / "data" / "dex-daily"
-# Dex hands back about three years. Keep that window, and never let a short
-# fetch erase a low already saved inside it.
-THREE_YEARS = 3 * 365 * 86400
+# Keep every bar we have ever merged. Dex usually only returns ~3y per pull;
+# the merge still grows forever so a deep low never gets trimmed out.
+KEEP_SECONDS = 50 * 365 * 86400
 
 ASSETS = [
     ("HEX", "0x19BB45a7270177e303DEe6eAA6F5Ad700812bA98", "0xA1077a294dDE1B09bB078844df40758a5D0f9a27"),
@@ -67,7 +67,7 @@ def merge_days(old: list[dict], new: list[dict]) -> list[dict]:
     days = [by[t] for t in sorted(by)]
     if not days:
         return days
-    cutoff = days[-1]["t"] - THREE_YEARS
+    cutoff = days[-1]["t"] - KEEP_SECONDS
     return [d for d in days if d["t"] >= cutoff]
 
 

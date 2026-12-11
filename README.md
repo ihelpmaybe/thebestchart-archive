@@ -30,7 +30,7 @@ Token art: HEX 3D mark on **HEX** and **eHEX**. CORE peers (PLS · PLSX · INC �
 ## How the data works
 
 - **Live spot** — browser GETs public DexScreener pair quotes.
-- **Daily bars** — same-origin files under `data/dex-daily/*.json` (browser cannot call the Dex chart feed — no CORS). Maintainers refresh with `python tools/fetch-dex-daily.py`.
+- **Daily bars** — same-origin files under `data/dex-daily/*.json` (browser cannot call the Dex chart feed — no CORS). Maintainers refresh with `python tools/fetch-dex-daily.py`. History is merged forever (Dex usually returns ~3y per pull; older lows already saved are kept). A Raspberry Pi USB job also snapshots these files nightly.
 - **No wallet** — the page never connects a wallet or asks for a seed.
 
 ---
