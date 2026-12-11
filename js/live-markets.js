@@ -163,7 +163,9 @@
       const slice = days.slice(-Math.min(take, days.length));
       return slice.map((d) => Number(d.c)).filter((c) => c > 0);
     }
-    return (L.sparkFromDex?.(payload?.quote) || []).map((d) => Number(d.c)).filter((c) => c > 0);
+    const quote = payload?.quote;
+    if (!quote || !(quote.priceUsd > 0)) return [];
+    return (L.sparkFromDex?.(quote) || []).map((d) => Number(d.c)).filter((c) => c > 0);
   };
 
   L.paintMarketSpark = function paintMarketSpark(svg, values, up) {
@@ -265,7 +267,11 @@
     const asset = L.ASSETS[assetKey];
     if (!asset) return;
     L.seedMarketsCache(assetKey);
-    L.paintMarketCard(assetKey);
+    try {
+      L.paintMarketCard(assetKey);
+    } catch (err) {
+      console.error("[markets] seed paint", assetKey, err);
+    }
     try {
       const quote = await L.loadQuote(asset);
       if (!Number.isFinite(quote.priceUsd) || quote.priceUsd <= 0) return;
@@ -283,7 +289,11 @@
       L.paintMarketCard(assetKey);
     } catch (err) {
       console.error("[markets]", assetKey, err);
-      L.paintMarketCard(assetKey);
+      try {
+        L.paintMarketCard(assetKey);
+      } catch (_) {
+        /* keep card shell */
+      }
     }
   };
 

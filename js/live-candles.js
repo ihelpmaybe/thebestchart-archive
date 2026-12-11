@@ -5,6 +5,7 @@
   const L = window.FTB_LIVE;
   if (!L) throw new Error("FTB_LIVE missing — load js/live-format.js first");
   L.sparkFromDex = function sparkFromDex(quote) {
+    if (!quote) return [];
     const p = quote.priceUsd;
     if (!Number.isFinite(p) || p <= 0) return [];
     const now = Math.floor(Date.now() / 1000);
