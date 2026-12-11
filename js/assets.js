@@ -19,7 +19,8 @@
       label: "HEX",
       subtitle: "HEX · FROM THE BOTTOM",
       token: "0x2b591e99afe9f32eaa6214f7b7629768c40eeb39",
-      pool: "0xf1f4ee610b2babb05c635f726ef8b0c568c8dc65",
+      // Deepest HEX/WPLS face on DexScreener (was secondary pool)
+      pool: "0x19bb45a7270177e303dee6eaa6f5ad700812ba98",
       chain: "pulsechain",
       ammId: "uniswap",
       upCopy: "HEX IS UP",
@@ -29,7 +30,7 @@
       tagline: "FROM THE BOTTOM",
       theme: "hex",
       logo: HEX_LOGO,
-      dexUrl: "https://dexscreener.com/pulsechain/0xf1f4ee610b2babb05c635f726ef8b0c568c8dc65",
+      dexUrl: "https://dexscreener.com/pulsechain/0x19bb45a7270177e303dee6eaa6f5ad700812ba98",
     },
     eHEX: {
       symbol: "eHEX",
@@ -121,7 +122,7 @@
       label: "pCOCK",
       subtitle: "MEME · FROM THE BOTTOM",
       token: "0xc10a4ed9b4042222d69ff0b374eddd47ed90fc1f",
-      // Main WPLS pair (DexScreener face) — not the thinner secondary pool
+      // PCOCK/WPLS with Dex daily bars (deeper twin has no candle hose)
       pool: "0x03250e1f707e9fb1cd41b8c2696c0e8eab5b42de",
       chain: "pulsechain",
       ammId: "uniswap",
