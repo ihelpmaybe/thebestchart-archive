@@ -632,81 +632,6 @@ body.view-markets .tabs-bar {
   display: none !important;
 }
 
-.site-foot {
-  flex: 0 0 auto;
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  justify-content: center;
-  gap: 10px 16px;
-  padding: 8px 4px 2px;
-}
-.foot-tagline {
-  margin: 0;
-  font-size: 12px;
-  font-weight: 700;
-  letter-spacing: 0.04em;
-  color: rgba(255, 238, 241, 0.72);
-  white-space: normal;
-  overflow-wrap: anywhere;
-  text-align: center;
-  max-width: 100%;
-}
-.foot-donate {
-  display: flex;
-  flex-direction: column;
-  align-items: stretch;
-  gap: 4px;
-  min-width: min(420px, 100%);
-}
-.foot-donate .donate-row {
-  display: flex;
-  gap: 8px;
-  align-items: stretch;
-}
-.foot-donate .donate-addr {
-  flex: 1 1 auto;
-  min-width: 0;
-  display: block;
-  padding: 10px 14px;
-  border-radius: 999px;
-  background: rgba(0, 0, 0, 0.42);
-  border: 1px solid rgba(255, 255, 255, 0.14);
-  font: 600 12px/1.35 ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-  cursor: pointer;
-}
-.foot-donate .donate-addr[data-copied="1"] {
-  border-color: color-mix(in srgb, var(--brand) 55%, transparent);
-}
-.foot-donate .donate-meta {
-  margin: 0;
-  font-size: 11px;
-  color: var(--faint);
-  text-align: center;
-}
-.foot-donate .donate-meta a,
-.foot-tagline a.foot-surveys,
-a.foot-surveys {
-  color: #ff8fab;
-  text-decoration: none;
-  font-weight: 700;
-  letter-spacing: 0.06em;
-  text-transform: uppercase;
-  border-bottom: 1px solid color-mix(in srgb, #ff8fab 45%, transparent);
-}
-.foot-donate .donate-meta a:hover,
-.foot-tagline a.foot-surveys:hover,
-a.foot-surveys:hover,
-.foot-donate .donate-meta a:focus-visible,
-a.foot-surveys:focus-visible {
-  color: #ffeef1;
-  border-bottom-color: currentColor;
-  outline: none;
-}
-
 .dialog {
   border: 0;
   padding: 0;
@@ -788,13 +713,6 @@ a.foot-surveys:focus-visible {
   .share-panel {
     grid-template-columns: 1fr;
   }
-  .site-foot {
-    flex-direction: column;
-  }
-  .foot-donate {
-    width: 100%;
-    min-width: 0;
-  }
 }
 
 @media (max-width: 640px) {
@@ -829,10 +747,6 @@ a.foot-surveys:focus-visible {
   }
   .tab {
     padding: 8px 9px;
-  }
-  .site-foot {
-    max-width: 100%;
-    min-width: 0;
   }
   #ihmb-footer {
     max-width: 100%;
