@@ -135,6 +135,7 @@
         `</span>`,
         `</span>`,
         `<span class="market-card-price" data-role="price">—</span>`,
+        `<svg class="market-card-spark is-empty" data-role="spark" viewBox="0 0 120 36" aria-hidden="true"></svg>`,
         `<span class="market-card-mult" data-role="mult">— FROM THE LOW</span>`,
       ].join("");
       btn.addEventListener("click", () => {
@@ -148,6 +149,52 @@
     return host;
   };
 
+  L.sparkValuesForCard = function sparkValuesForCard(payload) {
+    const range = L.marketsRange || "24h";
+    const days = payload?.days;
+    if (L.isDenseDays(days)) {
+      let take = 30;
+      if (range === "7d") take = 7;
+      else if (range === "30d") take = 30;
+      else if (range === "6m") take = 182;
+      else if (range === "1y") take = 365;
+      else if (range === "atl") take = days.length;
+      else if (range === "24h") take = 14;
+      const slice = days.slice(-Math.min(take, days.length));
+      return slice.map((d) => Number(d.c)).filter((c) => c > 0);
+    }
+    return (L.sparkFromDex?.(payload?.quote) || []).map((d) => Number(d.c)).filter((c) => c > 0);
+  };
+
+  L.paintMarketSpark = function paintMarketSpark(svg, values, up) {
+    if (!svg) return;
+    if (!values || values.length < 2) {
+      svg.innerHTML = "";
+      svg.classList.add("is-empty");
+      return;
+    }
+    const w = 120;
+    const h = 36;
+    let min = Infinity;
+    let max = -Infinity;
+    for (const v of values) {
+      if (v < min) min = v;
+      if (v > max) max = v;
+    }
+    const span = max - min || 1;
+    const pts = values
+      .map((v, i) => {
+        const x = (i / (values.length - 1)) * w;
+        const y = h - ((v - min) / span) * (h - 6) - 3;
+        return `${x.toFixed(1)},${y.toFixed(1)}`;
+      })
+      .join(" ");
+    const stroke = up ? "#3dff9a" : "#ff4d6d";
+    svg.setAttribute("viewBox", `0 0 ${w} ${h}`);
+    svg.innerHTML = `<polyline fill="none" stroke="${stroke}" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" points="${pts}"></polyline>`;
+    svg.classList.remove("is-empty");
+  };
+
   L.paintMarketCard = function paintMarketCard(assetKey) {
     const host = L.ensureMarketsGrid();
     if (!host) return;
@@ -159,6 +206,7 @@
     const priceEl = card.querySelector('[data-role="price"]');
     const chgEl = card.querySelector('[data-role="chg"]');
     const multEl = card.querySelector('[data-role="mult"]');
+    const sparkEl = card.querySelector('[data-role="spark"]');
 
     const price = payload?.quote?.priceUsd;
     let bottom = payload?.bottom;
@@ -170,6 +218,7 @@
       multiple = price / bottom;
     }
     const change = L.marketRangeChange(payload, bottom);
+    const up = Number.isFinite(change) ? change >= 0 : true;
 
     if (priceEl) priceEl.textContent = L.fmtPrice(price);
     if (chgEl) {
@@ -182,6 +231,7 @@
         ? `${L.fmtMult(multiple)} FROM THE LOW`
         : "— FROM THE LOW";
     }
+    L.paintMarketSpark(sparkEl, L.sparkValuesForCard(payload), up);
     card.classList.toggle("is-ready", Number.isFinite(price) && price > 0);
   };
 

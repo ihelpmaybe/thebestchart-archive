@@ -234,6 +234,15 @@
   letter-spacing: -0.03em;
   word-break: break-all;
 }
+.market-card-spark {
+  display: block;
+  width: 100%;
+  height: 36px;
+  margin-top: 2px;
+}
+.market-card-spark.is-empty {
+  opacity: 0.25;
+}
 .market-card-mult {
   display: inline-flex;
   align-self: flex-start;
@@ -251,13 +260,12 @@
 body.view-markets .tabs {
   display: none;
 }
-body.view-markets .share-btn#quick-share {
-  opacity: 0.45;
-  pointer-events: none;
+body.view-markets .tabs-actions {
+  display: none;
 }
 body.view-markets .tabs-bar {
-  grid-template-columns: auto 1fr;
-  grid-template-areas: "modes share";
+  grid-template-columns: auto;
+  grid-template-areas: "modes";
 }
 @media (min-width: 900px) {
   .markets-grid {
@@ -727,7 +735,8 @@ body.view-markets .tabs-bar {
       "tabs tabs";
   }
   body.view-markets .tabs-bar {
-    grid-template-areas: "modes share";
+    grid-template-columns: auto;
+    grid-template-areas: "modes";
   }
   .price-box {
     margin-left: auto;
