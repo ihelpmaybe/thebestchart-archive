@@ -9,7 +9,7 @@
   <meta name="color-scheme" content="dark">
   <meta name="referrer" content="no-referrer">
   <meta name="robots" content="index,follow">
-  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; base-uri 'self'; object-src 'none'; frame-ancestors 'none'; img-src 'self' data: blob: https:; font-src 'self'; style-src 'self' 'unsafe-inline'; script-src 'self' 'unsafe-inline' https://ihelpmaybe.github.io; connect-src 'self' https://api.dexscreener.com https://docs.google.com https://script.google.com https://script.googleusercontent.com https://ihelpmaybe.github.io; form-action 'self'">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; base-uri 'self'; object-src 'none'; frame-ancestors 'none'; img-src 'self' data: blob: https: https://script.google.com https://script.googleusercontent.com; font-src 'self'; style-src 'self' 'unsafe-inline' https://ihelpmaybe.github.io; script-src 'self' 'unsafe-inline' https://ihelpmaybe.github.io; connect-src 'self' https://api.dexscreener.com https://docs.google.com https://script.google.com https://script.googleusercontent.com https://ihelpmaybe.github.io; form-action 'self'">
   <link rel="canonical" href="https://ihelpmaybe.github.io/thebestchart-archive/">
   <meta property="og:type" content="website">
   <meta property="og:site_name" content="From The Bottom">
@@ -44,7 +44,8 @@
   </script>
   <link rel="icon" type="image/webp" href="assets/hex-3d-token-v5.webp">
   <link rel="apple-touch-icon" href="assets/hex-3d-token-v5.webp">
-  <link rel="stylesheet" href="css/app.css?v=4">
+  <link rel="stylesheet" href="css/app.css?v=5">
+  <link rel="stylesheet" href="https://ihelpmaybe.github.io/footer.css?v=14">
   <style>html,body{background:#000;color:#ffeef1;margin:0}</style>
 </head>
 <body data-ihmb-site="chart">
@@ -68,6 +69,10 @@
     </header>
 
     <nav class="tabs-bar" aria-label="Asset and share">
+      <div class="view-modes" role="group" aria-label="Markets or chart">
+        <button type="button" class="mode-btn" id="mode-markets" aria-pressed="false">Markets</button>
+        <button type="button" class="mode-btn" id="mode-chart" aria-pressed="true">Chart</button>
+      </div>
       <div class="tabs" role="tablist" aria-label="Choose chart asset">
         <div class="tab-group">
           <span class="lbl">CORE</span>
@@ -91,6 +96,13 @@
     </nav>
 
     <main>
+    <section id="panel-markets" class="markets-panel" hidden aria-label="Core markets overview">
+      <div class="markets-head">
+        <h2 class="markets-title">The assets moving PulseChain</h2>
+        <p class="markets-sub">CORE · price · 24h · from the low</p>
+      </div>
+      <div id="markets-grid" class="markets-grid" role="list"></div>
+    </section>
     <div id="panel-main" role="tabpanel" aria-label="Selected asset chart and stats">
     <section class="stats">
       <article class="card">
@@ -174,6 +186,7 @@
         <section>
           <h4>What each control does</h4>
           <ul>
+            <li><strong>Markets</strong> — 2×3 CORE overview (HEX, eHEX, PLS, PLSX, INC, PRVX). Tap a card for the full chart.</li>
             <li><strong>Asset tabs</strong> — switch HEX, eHEX, PLS, PLSX, INC, PRVX, pDAI, pCOCK. Theme colors follow the tab.</li>
             <li><strong>Bottom multiple</strong> — how many times price is above that asset’s dollar all-time low in the loaded daily history.</li>
             <li><strong>Cycle meter</strong> — linear progress toward a 10,000× climb from that low (a scoreboard, not a prediction).</li>
@@ -222,14 +235,15 @@
   <script src="js/visitors.js?v=2" defer></script>
   <script src="js/assets.js?v=1" defer></script>
   <script src="js/lightweight-charts.standalone.production.js" defer></script>
-  <script src="https://ihelpmaybe.github.io/footer.js" defer></script>
+  <script src="https://ihelpmaybe.github.io/footer.js?v=14" defer></script>
   <script src="js/live-format.js?v=6" defer></script>
   <script src="js/live-reveal.js?v=5" defer></script>
   <script src="js/live-fetch.js?v=4" defer></script>
   <script src="js/live-candles.js?v=4" defer></script>
   <script src="js/live-chart.js?v=6" defer></script>
-  <script src="js/live-app.js?v=6" defer></script>
+  <script src="js/live-app.js?v=7" defer></script>
+  <script src="js/live-markets.js?v=1" defer></script>
   <script src="js/live-share.js?v=4" defer></script>
-  <script src="js/live.js?v=5" defer></script>
+  <script src="js/live.js?v=6" defer></script>
 </body>
 </html>

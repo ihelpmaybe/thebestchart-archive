@@ -8,7 +8,7 @@
   const L = window.FTB_LIVE;
   if (!L) throw new Error("FTB_LIVE missing — load js/live-format.js first");
   L.wire = function wire() {
-    const tabs = [...document.querySelectorAll('[role="tab"]')];
+    const tabs = [...document.querySelectorAll('[role="tab"][data-asset]')];
     const activateTab = (btn) => {
       const key = btn?.getAttribute("data-asset");
       if (key) L.refresh(key);
@@ -36,9 +36,18 @@
         activateTab(tabs[next]);
       });
     });
+    L.$("mode-markets")?.addEventListener("click", () => L.setViewMode("markets"));
+    L.$("mode-chart")?.addEventListener("click", () => {
+      L.setViewMode("chart", { skipRefresh: true });
+      L.refresh(L.current || "HEX");
+    });
     window.addEventListener("hashchange", () => {
+      if (L.isMarketsHash()) {
+        if (L.viewMode !== "markets") L.setViewMode("markets");
+        return;
+      }
       const key = L.readAssetFromUrl();
-      if (key && key !== L.current) L.refresh(key);
+      if (key && (key !== L.current || L.viewMode === "markets")) L.refresh(key);
     });
     L.$("quick-share")?.addEventListener("click", () => L.openShare("today"));
     const openHelp = () => L.$("help-dialog")?.showModal();
@@ -84,8 +93,17 @@
         L.setStatus("Chart init failed — retrying quotes", "error");
       }
       L.wire();
-      L.refresh(L.readAssetFromUrl() || "HEX");
-      L.timer = window.setInterval(() => L.refresh(L.current), L.REFRESH_MS);
+      L.ensureMarketsGrid();
+      if (L.isMarketsHash()) {
+        L.setViewMode("markets");
+      } else {
+        L.setViewMode("chart", { skipRefresh: true });
+        L.refresh(L.readAssetFromUrl() || "HEX");
+      }
+      L.timer = window.setInterval(() => {
+        if (L.viewMode === "markets") L.refreshMarkets();
+        else L.refresh(L.current);
+      }, L.REFRESH_MS);
     };
     start();
   }

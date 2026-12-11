@@ -15,6 +15,7 @@ Multiples from the all-time low · daily charts · share cards. No accounts. No 
 
 | | |
 |---|---|
+| **Markets** | 2×3 CORE overview (price · 24h · from-the-low); tap a card for the deep chart |
 | **Core tabs** | HEX · eHEX · PLS · PLSX · INC · ProveX |
 | **Meme tabs** | pDAI · pCOCK |
 | **Read** | Bottom multiple, cycle progress toward 10,000×, 24h pulse |

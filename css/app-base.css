@@ -43,6 +43,8 @@
   outline-offset: 3px;
 }
 .tab:focus-visible,
+.mode-btn:focus-visible,
+.market-card:focus-visible,
 .btn:focus-visible,
 .linkish:focus-visible,
 a:focus-visible {

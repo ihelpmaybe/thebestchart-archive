@@ -120,6 +120,7 @@
 
     if (L.$("share-dialog")?.open) L.renderShareCard(assetKey, L.shareMode);
     L.syncShareModeButtons();
+    L.paintMarketsAfterApply?.(assetKey);
   }
 
   L.paintFromDex = function paintFromDex(assetKey, quote) {
@@ -206,6 +207,7 @@
   L.refresh = async function refresh(assetKey = L.current) {
     const asset = L.ASSETS[assetKey];
     if (!asset) return;
+    if (L.viewMode === "markets") L.setViewMode("chart", { skipRefresh: true });
     const gen = ++L.loadGen;
     const switching = L.current !== assetKey;
 
