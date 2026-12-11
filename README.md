@@ -23,7 +23,7 @@ Multiples from the all-time low · daily charts · share cards. No accounts. No 
 | **Tip jar** | Shared hub footer → signed [`donate.json`](https://ihelpmaybe.github.io/donate.json) |
 | **Surveys** | Hub footer door → [ihelpmaybe surveys](https://ihelpmaybe.github.io/surveys/) |
 
-Token art: HEX 3D mark on **HEX** and **eHEX** only. Other tabs show no coin so the HEX logo is never reused as a stand-in.
+Token art: HEX 3D mark on **HEX** and **eHEX**. CORE peers (PLS · PLSX · INC · PRVX · pDAI · pCOCK) use their own marks — HEX art is never reused as a stand-in.
 
 ---
 

@@ -10,6 +10,8 @@
   const PLSX_LOGO = "assets/tokens/plsx.png";
   const INC_LOGO = "assets/tokens/inc.png";
   const PRVX_LOGO = "assets/tokens/provex.webp";
+  const PDAI_LOGO = "assets/tokens/pdai.png";
+  const PCOCK_LOGO = "assets/tokens/pcock.png";
 
   window.FTB_ASSETS = {
     HEX: {
@@ -111,7 +113,7 @@
       shareTitleDown: "pDAI IS DOWN",
       tagline: "FROM THE BOTTOM",
       theme: "pdai",
-      logo: null,
+      logo: PDAI_LOGO,
       dexUrl: "https://dexscreener.com/pulsechain/0x25687d10560849173d3bcce0f67ec930517f35d4",
     },
     pCOCK: {
@@ -129,7 +131,7 @@
       shareTitleDown: "pCOCK IS DOWN",
       tagline: "FROM THE BOTTOM",
       theme: "pcock",
-      logo: null,
+      logo: PCOCK_LOGO,
       dexUrl: "https://dexscreener.com/pulsechain/0x03250e1f707e9fb1cd41b8c2696c0e8eab5b42de",
     },
     ProveX: {
