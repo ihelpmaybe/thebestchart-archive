@@ -1,11 +1,15 @@
 /**
  * Asset table for From The Bottom.
- * HEX / eHEX keep the HEX token art. Other tabs have no logo (do not reuse HEX coin).
+ * HEX / eHEX use HEX token art. CORE peers use their own marks (never reuse HEX for them).
  */
 (() => {
   "use strict";
 
   const HEX_LOGO = "assets/hex-3d-token-v5.webp";
+  const PLS_LOGO = "assets/tokens/pls.png";
+  const PLSX_LOGO = "assets/tokens/plsx.png";
+  const INC_LOGO = "assets/tokens/inc.png";
+  const PRVX_LOGO = "assets/tokens/provex.webp";
 
   window.FTB_ASSETS = {
     HEX: {
@@ -56,7 +60,7 @@
       shareTitleDown: "PLS IS COOLING",
       tagline: "FROM THE BOTTOM",
       theme: "pls",
-      logo: null,
+      logo: PLS_LOGO,
       dexUrl: "https://dexscreener.com/pulsechain/0xe56043671df55de5cdf8459710433c10324de0ae",
     },
     PLSX: {
@@ -73,7 +77,7 @@
       shareTitleDown: "PLSX IS DOWN",
       tagline: "FROM THE BOTTOM",
       theme: "plsx",
-      logo: null,
+      logo: PLSX_LOGO,
       dexUrl: "https://dexscreener.com/pulsechain/0x1b45b9148791d3a104184cd5dfe5ce57193a3ee9",
     },
     INC: {
@@ -90,7 +94,7 @@
       shareTitleDown: "INC IS DOWN",
       tagline: "FROM THE BOTTOM",
       theme: "inc",
-      logo: null,
+      logo: INC_LOGO,
       dexUrl: "https://dexscreener.com/pulsechain/0xf808bb6265e9ca27002c0a04562bf50d4fe37eaa",
     },
     pDAI: {
@@ -143,7 +147,7 @@
       tagline: "THE PROOF FROM THE LOW",
       cycleKicker: "PRVX PROOF METER",
       theme: "provex",
-      logo: null,
+      logo: PRVX_LOGO,
       dexUrl: "https://dexscreener.com/pulsechain/0x7f681a5ad615238357ba148c281e2eaefd2de55a",
     },
   };

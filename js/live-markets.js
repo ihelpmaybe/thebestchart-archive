@@ -60,6 +60,46 @@
     }
   };
 
+  /** Tiny from-the-low sparkline (SVG) — last ~90 daily closes as % above bottom. */
+  L.marketSparkSvg = function marketSparkSvg(days, bottom) {
+    if (!L.isDenseDays(days) || !(bottom > 0)) {
+      return `<svg class="market-card-spark" viewBox="0 0 120 36" width="120" height="36" aria-hidden="true"></svg>`;
+    }
+    const slice = days.slice(-90);
+    const vals = slice
+      .map((d) => {
+        const c = Number(d.c);
+        return c > 0 ? (c / bottom - 1) * 100 : NaN;
+      })
+      .filter((v) => Number.isFinite(v));
+    if (vals.length < 2) {
+      return `<svg class="market-card-spark" viewBox="0 0 120 36" width="120" height="36" aria-hidden="true"></svg>`;
+    }
+    let min = Math.min(...vals);
+    let max = Math.max(...vals);
+    if (max - min < 1e-9) {
+      min -= 1;
+      max += 1;
+    }
+    const w = 120;
+    const h = 36;
+    const pad = 2;
+    const pts = vals
+      .map((v, i) => {
+        const x = pad + (i / (vals.length - 1)) * (w - pad * 2);
+        const y = pad + (1 - (v - min) / (max - min)) * (h - pad * 2);
+        return `${x.toFixed(1)},${y.toFixed(1)}`;
+      })
+      .join(" ");
+    const up = vals[vals.length - 1] >= vals[0];
+    const stroke = up ? "#3dff9a" : "#ff4d6d";
+    return [
+      `<svg class="market-card-spark" viewBox="0 0 ${w} ${h}" width="${w}" height="${h}" aria-hidden="true">`,
+      `<polyline fill="none" stroke="${stroke}" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" points="${pts}"></polyline>`,
+      `</svg>`,
+    ].join("");
+  };
+
   L.ensureMarketsGrid = function ensureMarketsGrid() {
     const host = L.$("markets-grid");
     if (!host || host.dataset.ready === "1") return host;
@@ -83,6 +123,7 @@
         `</span>`,
         `</span>`,
         `<span class="market-card-price" data-role="price">—</span>`,
+        `<span class="market-card-spark-wrap" data-role="spark"></span>`,
         `<span class="market-card-mult" data-role="mult">— FROM THE LOW</span>`,
       ].join("");
       btn.addEventListener("click", () => {
@@ -107,16 +148,17 @@
     const priceEl = card.querySelector('[data-role="price"]');
     const chgEl = card.querySelector('[data-role="chg"]');
     const multEl = card.querySelector('[data-role="mult"]');
+    const sparkEl = card.querySelector('[data-role="spark"]');
 
     const price = payload?.quote?.priceUsd;
     const change = payload?.quote?.change24h;
+    let bottom = payload?.bottom;
+    if ((!Number.isFinite(bottom) || bottom <= 0) && L.isDenseDays(payload?.days)) {
+      bottom = L.resolveBottom(asset, payload.days);
+    }
     let multiple = NaN;
-    if (Number.isFinite(price) && price > 0) {
-      let bottom = payload?.bottom;
-      if (!Number.isFinite(bottom) || bottom <= 0) {
-        if (L.isDenseDays(payload?.days)) bottom = L.resolveBottom(asset, payload.days);
-      }
-      if (Number.isFinite(bottom) && bottom > 0) multiple = price / bottom;
+    if (Number.isFinite(price) && price > 0 && Number.isFinite(bottom) && bottom > 0) {
+      multiple = price / bottom;
     }
 
     if (priceEl) priceEl.textContent = L.fmtPrice(price);
@@ -129,6 +171,9 @@
       multEl.textContent = Number.isFinite(multiple)
         ? `${L.fmtMult(multiple)} FROM THE LOW`
         : "— FROM THE LOW";
+    }
+    if (sparkEl) {
+      sparkEl.innerHTML = L.marketSparkSvg(payload?.days, bottom);
     }
     card.classList.toggle("is-ready", Number.isFinite(price) && price > 0);
   };
