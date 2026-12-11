@@ -43,8 +43,10 @@
     if (!Number.isFinite(n) || n <= 0) return "—";
     if (n >= 1) return "$" + n.toLocaleString(undefined, { maximumFractionDigits: 4 });
     if (n >= 0.01) return "$" + n.toFixed(4);
+    // Keep micro prices compact so the masthead does not wrap/bounce.
     if (n >= 0.0001) return "$" + n.toFixed(7).replace(/0+$/, "").replace(/\.$/, "");
-    return "$" + n.toPrecision(4);
+    if (n >= 1e-7) return "$" + n.toFixed(9).replace(/0+$/, "").replace(/\.$/, "");
+    return "$" + n.toExponential(2);
   }
 
   L.fmtPct = function fmtPct(n, digits = 2) {

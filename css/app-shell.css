@@ -50,11 +50,14 @@
 
 .masthead {
   display: flex;
+  flex-wrap: nowrap;
   align-items: center;
   justify-content: space-between;
-  gap: 16px;
+  gap: 12px;
   padding: 4px 2px 2px;
   flex: 0 0 auto;
+  min-height: 56px;
+  min-width: 0;
 }
 
 .tabs-bar {
@@ -280,6 +283,10 @@ body.view-markets .tabs-bar {
   align-items: center;
   gap: 12px;
   min-width: 0;
+  flex: 1 1 auto;
+}
+.brand > div {
+  min-width: 0;
 }
 .brand img {
   width: 52px;
@@ -289,12 +296,16 @@ body.view-markets .tabs-bar {
   flex: none;
 }
 .brand img[hidden] {
-  display: none;
+  visibility: hidden;
+  display: block;
 }
 .brand h1 {
   margin: 0;
   font: 700 18px/1.1 var(--font-display);
   letter-spacing: -0.02em;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 .brand h1 a {
   color: inherit;
@@ -305,12 +316,15 @@ body.view-markets .tabs-bar {
   text-underline-offset: 3px;
 }
 .brand .sub {
-  margin-top: 6px;
+  margin-top: 4px;
   font-size: 10px;
   font-weight: 700;
-  letter-spacing: 0.22em;
+  letter-spacing: 0.08em;
   color: var(--faint);
   text-transform: uppercase;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 
 .tabs {
@@ -364,25 +378,35 @@ body.view-markets .tabs-bar {
   align-items: center;
   justify-content: flex-end;
   gap: 10px;
+  flex: 0 1 auto;
   min-width: 0;
+  max-width: 48%;
 }
 .price-box .meta {
   text-align: right;
   min-width: 0;
+  max-width: 100%;
 }
 .price-box .label {
   display: block;
   font-size: 10px;
   font-weight: 700;
-  letter-spacing: 0.14em;
+  letter-spacing: 0.08em;
   color: var(--muted);
   text-transform: uppercase;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 .price-box strong {
   display: block;
   margin-top: 4px;
-  font: 700 22px/1 var(--font-display);
+  font: 700 clamp(15px, 4.8vw, 22px) / 1 var(--font-display);
   letter-spacing: -0.03em;
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 .btn {
   appearance: none;
@@ -694,15 +718,13 @@ body.view-markets .tabs-bar {
 }
 
 @media (max-width: 980px) {
-  .masthead {
-    flex-wrap: wrap;
-  }
   .tabs-bar {
     flex-wrap: wrap;
     border-radius: 18px;
   }
   .price-box {
     margin-left: auto;
+    max-width: 44%;
   }
   .stats {
     grid-template-columns: 1fr 1fr;

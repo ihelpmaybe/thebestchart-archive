@@ -51,7 +51,7 @@
     L.setBrandLogo(asset);
   }
 
-  /** HEX / eHEX only — never show the HEX coin on other tabs. */
+  /** Show that asset’s own mark (or hide and keep the slot so the masthead does not jump). */
   L.setBrandLogo = function setBrandLogo(asset) {
     const logo = L.$("brand-asset-logo");
     if (!logo) return;
