@@ -51,13 +51,6 @@
       if (key && (key !== L.current || L.viewMode === "markets")) L.refresh(key);
     });
     L.$("quick-share")?.addEventListener("click", () => L.openShare("today"));
-    const openHelp = () => L.$("help-dialog")?.showModal();
-    L.$("open-help")?.addEventListener("click", openHelp);
-    L.$("foot-help")?.addEventListener("click", openHelp);
-    L.$("close-help")?.addEventListener("click", () => L.$("help-dialog")?.close());
-    L.$("help-dialog")?.addEventListener("click", (e) => {
-      if (e.target === L.$("help-dialog")) L.$("help-dialog").close();
-    });
     L.$("share-today")?.addEventListener("click", () => {
       L.shareMode = "today";
       L.syncShareModeButtons();

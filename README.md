@@ -21,7 +21,6 @@ Multiples from the all-time low · daily charts · share cards. No accounts. No 
 | **Read** | Bottom multiple, cycle progress toward 10,000×, 24h pulse |
 | **Chart** | TradingView Lightweight Charts + DexScreener daily bars (shipped JSON) |
 | **Share** | PNG card from live numbers (today / from bottom) |
-| **Help** | In-app FAQ / screen guide / data honesty |
 | **Tip jar** | Shared hub footer → signed [`donate.json`](https://ihelpmaybe.github.io/donate.json) |
 | **Surveys** | Hub footer door → [ihelpmaybe surveys](https://ihelpmaybe.github.io/surveys/) |
 
@@ -43,7 +42,7 @@ Token art: HEX 3D mark on **HEX** and **eHEX** only. Other tabs show no coin so 
 - Public GETs only: DexScreener · signed hub `donate.json`
 - `credentials: omit` · `referrerPolicy: no-referrer`
 - **localStorage:** last-seen `donate.json` date (anti-replay) and a short candle cache so a Dex delay can show the last good series
-- Optional **anonymous** visit counter (one hit per browser session) via hub pixel → **dedicated visits spreadsheet only** (never the HEX TV Guide channel sheet). Local [Analytics](./analytics.html) + hub `/analytics/` — not ad tech
+- Optional **anonymous** visit counter (one hit per browser session) via hub pixel → **dedicated visits spreadsheet only** (never the HEX TV Guide channel sheet). Operator desk only — not a public analytics page.
 
 ---
 

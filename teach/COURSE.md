@@ -23,7 +23,7 @@ Not financial advice. Read-only market context. No wallet connect.
 Learner can:
 
 1. Name the public brand (**From The Bottom**) and open the live Pages URL.  
-2. Switch assets, read bottom multiple + cycle meter, and open Help.  
+2. Switch assets, read bottom multiple + cycle meter, and open Share.  
 3. Explain spot vs shipped daily JSON honestly.  
 4. Share a PNG card without uploading anything.  
 5. Point to tip/surveys as hub footer — not a wallet in this page.

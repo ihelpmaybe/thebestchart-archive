@@ -5,13 +5,13 @@ Short rules for instructors. Use with [COURSE.md](./COURSE.md) + [SPEECH.md](./S
 ## Before class
 
 - [ ] Open the live Pages face.  
-- [ ] Confirm Help dialog copy matches what you will say.  
+- [ ] Confirm README + speech match what you will say.  
 - [ ] Know the brand: **From The Bottom** (folder name is historical).  
 - [ ] Never demo a wallet connect — this product has none.
 
 ## During class
 
-1. **One path** — live face → Help → README. No tour of unrelated apps.  
+1. **One path** — live face → README. No tour of unrelated apps.  
 2. **Honesty first** — spot is live; daily bars are shipped JSON.  
 3. **Advance on the speech** — do not invent yields, entry prices, or “you should buy.”  
 4. **Not advice** — say it out loud on slide 1 and again before Q&A.  

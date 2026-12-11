@@ -46,7 +46,6 @@
 .mode-btn:focus-visible,
 .market-card:focus-visible,
 .btn:focus-visible,
-.linkish:focus-visible,
 a:focus-visible {
   outline: 2px solid #ffeef1;
   outline-offset: 3px;

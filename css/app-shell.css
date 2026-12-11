@@ -644,53 +644,6 @@ body.view-markets .tabs-bar {
   text-align: center;
   max-width: 100%;
 }
-.foot-tagline a {
-  color: rgba(255, 238, 241, 0.92);
-  text-decoration: underline;
-  text-underline-offset: 2px;
-}
-.analytics-page .app {
-  max-width: 920px;
-  margin: 0 auto;
-}
-.analytics-page .updated {
-  margin: 0;
-  font-size: 13px;
-  font-weight: 700;
-}
-.analytics-page .updated a {
-  color: rgba(255, 238, 241, 0.92);
-}
-.note {
-  margin: 8px 0;
-  font-size: 14px;
-  font-weight: 800;
-  letter-spacing: 0.04em;
-  color: rgba(255, 238, 241, 0.86);
-}
-.days {
-  display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(220px, 1fr));
-  gap: 8px 12px;
-}
-.day {
-  padding: 10px 12px;
-  border: 1px solid rgba(255, 238, 241, 0.14);
-  border-radius: 12px;
-  background: rgba(0, 0, 0, 0.22);
-}
-.day b {
-  display: block;
-  font-size: 16px;
-  letter-spacing: 0.04em;
-}
-.day span {
-  display: block;
-  margin-top: 4px;
-  font-size: 12px;
-  font-weight: 700;
-  color: rgba(255, 238, 241, 0.72);
-}
 .foot-donate {
   display: flex;
   flex-direction: column;
@@ -777,65 +730,6 @@ a.foot-surveys:focus-visible {
   font-size: 13px;
 }
 
-.help-panel {
-  max-width: min(720px, calc(100vw - 24px));
-  margin: 0 auto;
-  padding: 16px 18px 18px;
-  border-radius: 18px;
-  background: linear-gradient(160deg, #2a0010, #120008);
-  border: 1px solid rgba(255, 255, 255, 0.16);
-  color: #fff;
-  max-height: min(80vh, 900px);
-  overflow: auto;
-}
-.help-head {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 12px;
-  margin-bottom: 12px;
-}
-.help-head h3 {
-  margin: 0;
-  font: 700 18px/1.2 var(--font-display);
-}
-.help-body {
-  display: grid;
-  gap: 14px;
-}
-.help-body h4 {
-  margin: 0 0 6px;
-  font: 700 14px/1.2 var(--font-display);
-  letter-spacing: 0.02em;
-  text-transform: uppercase;
-  color: rgba(255, 238, 241, 0.88);
-}
-.help-body p,
-.help-body li {
-  margin: 0 0 8px;
-  color: var(--muted);
-  font-size: 13px;
-  line-height: 1.45;
-}
-.help-body ul {
-  margin: 0;
-  padding-left: 1.15rem;
-}
-.help-body a {
-  color: #ff8fab;
-}
-.linkish {
-  appearance: none;
-  border: 0;
-  background: none;
-  padding: 0;
-  margin: 0;
-  color: #ff8fab;
-  font: inherit;
-  cursor: pointer;
-  text-decoration: underline;
-  text-underline-offset: 3px;
-}
 .share-actions {
   display: flex;
   flex-wrap: wrap;

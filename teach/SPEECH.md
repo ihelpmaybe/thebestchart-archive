@@ -20,7 +20,7 @@ Bottom multiple is how many times price sits above that asset’s dollar all-tim
 
 ## Slide 5
 
-The chart uses TradingView Lightweight Charts. Daily bars come from shipped JSON next to the page. Live spot quotes come from public DexScreener GETs. Help explains the same story in the product.
+The chart uses TradingView Lightweight Charts. Daily bars come from shipped JSON next to the page. Live spot quotes come from public DexScreener GETs. The README explains the same story for hosts.
 
 ## Slide 6
 
@@ -36,4 +36,4 @@ To run locally: clone the repo, serve the folder, open the printed URL. Static f
 
 ## Slide 9
 
-Teaching others: one learner, one path — live face, then Help, then README. Do not invent a wallet step. Do not call a multiple a target people should chase. Clarity is the kindness.
+Teaching others: one learner, one path — live face, then README. Do not invent a wallet step. Do not call a multiple a target people should chase. Clarity is the kindness.
