@@ -252,9 +252,14 @@ body.view-markets .share-btn#quick-share {
 body.view-markets .tabs-bar {
   justify-content: space-between;
 }
-@media (min-width: 1100px) {
+@media (min-width: 900px) {
   .markets-grid {
     grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+}
+@media (min-width: 1280px) {
+  .markets-grid {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
   }
 }
 .tabs-bar .share-btn {

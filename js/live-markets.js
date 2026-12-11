@@ -1,11 +1,11 @@
-/** Markets overview — Pulse Check–style 2×3 CORE cards. */
+/** Markets overview — Pulse Check–style CORE cards (incl. pDAI + pCOCK). */
 (() => {
   "use strict";
 
   const L = window.FTB_LIVE;
   if (!L) throw new Error("FTB_LIVE missing — load js/live-format.js first");
 
-  L.CORE_KEYS ??= ["HEX", "eHEX", "PLS", "PLSX", "INC", "ProveX"];
+  L.CORE_KEYS ??= ["HEX", "eHEX", "PLS", "PLSX", "INC", "ProveX", "pDAI", "pCOCK"];
   L.viewMode ??= "chart";
   L.marketsInflight ??= false;
   L.marketsRange ??= "24h";
