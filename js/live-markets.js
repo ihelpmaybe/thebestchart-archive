@@ -249,6 +249,11 @@
       L.paintMarketsGrid();
       await Promise.all(L.CORE_KEYS.map((key) => L.refreshOneMarket(key)));
       if (L.viewMode === "markets") {
+        L.setAssetTheme("hex");
+        L.setBrandLogo(null);
+        L.setText("brand-subtitle", "CORE · ALL FROM THE LOW");
+        L.setText("asset-price-label", "MARKETS");
+        L.setText("top-price", "overview");
         L.setStatusLive([{ strong: "LIVE" }, " · CORE markets · DexScreener"], null, null, "ok");
       }
     } finally {

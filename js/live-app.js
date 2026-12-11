@@ -81,6 +81,12 @@
     if (!Number.isFinite(bottom) || bottom <= 0) return;
     payload = { ...payload, bottom, bottomTime: fact.time };
     L.cache.set(assetKey, payload);
+    L.paintMarketsAfterApply?.(assetKey);
+
+    // Markets overview always keeps the HEX shell — do not let a leftover chart
+    // tab (e.g. INC) repaint theme/masthead while cards refresh.
+    if (L.viewMode === "markets") return;
+
     const price = quote.priceUsd;
     const multiple = price / bottom;
     const perfPct = (multiple - 1) * 100;
@@ -120,7 +126,6 @@
 
     if (L.$("share-dialog")?.open) L.renderShareCard(assetKey, L.shareMode);
     L.syncShareModeButtons();
-    L.paintMarketsAfterApply?.(assetKey);
   }
 
   L.paintFromDex = function paintFromDex(assetKey, quote) {
