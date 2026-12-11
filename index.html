@@ -44,13 +44,27 @@
   </script>
   <link rel="icon" type="image/webp" href="assets/hex-3d-token-v5.webp">
   <link rel="apple-touch-icon" href="assets/hex-3d-token-v5.webp">
-  <link rel="stylesheet" href="css/app.css?v=17">
+  <link rel="stylesheet" href="css/guide-bars.css?v=1">
+  <link rel="stylesheet" href="css/app.css?v=18">
   <link rel="stylesheet" href="https://ihelpmaybe.github.io/footer.css?v=14">
   <style>html,body{background:#000;color:#ffeef1;margin:0}</style>
 </head>
 <body data-ihmb-site="chart">
   <div class="app">
     <p class="status sr-only" id="status" data-state="loading" aria-live="polite">Connecting live feeds…</p>
+
+    <header class="board-chrome ftb-feed" id="lt-guide-bars" aria-label="Live and news feeds">
+      <div class="ticker" id="lt-live-bar" hidden>
+        <div class="ticker-track" id="lt-live-track"></div>
+      </div>
+      <div class="news-ticker" id="lt-news-ticker">
+        <div class="news-crawl" aria-label="News">
+          <div class="ticker-track" id="lt-news-track" aria-live="polite">
+            <span class="tick muted">NEWS · Loading headlines…</span>
+          </div>
+        </div>
+      </div>
+    </header>
 
     <header class="masthead">
       <div class="brand">
@@ -193,6 +207,17 @@
     </div>
   </dialog>
 
+  <script>
+    window.IHMB_GUIDE_BARS = {
+      feedUrl: "https://ihelpmaybe.github.io/hex-tv-guide/data/feed.js",
+      paperboyUrl: "data/paperboy.json",
+      paperboy: true,
+      showPrices: false,
+      showNews: true,
+      barSpeeds: { live: 36, prices: 44, news: 18 },
+    };
+  </script>
+  <script src="js/guide-bars.js?v=1" defer></script>
   <script src="js/visitors.js?v=2" defer></script>
   <script src="js/assets.js?v=5" defer></script>
   <script src="js/lightweight-charts.standalone.production.js" defer></script>

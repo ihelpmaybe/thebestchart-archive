@@ -48,6 +48,17 @@
   text-decoration: none;
 }
 
+/* Live Ticker kit: live + news only (no price strip — masthead owns price). */
+.ftb-feed.board-chrome {
+  margin: 0 -10px 6px;
+  border-radius: 12px;
+  overflow: hidden;
+  flex: 0 0 auto;
+}
+.ftb-feed .news-ticker {
+  border-bottom: 0;
+}
+
 .masthead {
   display: flex;
   flex-wrap: nowrap;
