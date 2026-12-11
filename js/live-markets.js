@@ -135,7 +135,6 @@
         `</span>`,
         `</span>`,
         `<span class="market-card-price" data-role="price">—</span>`,
-        `<svg class="market-card-spark is-empty" data-role="spark" viewBox="0 0 160 44" aria-hidden="true"></svg>`,
         `<span class="market-card-mult" data-role="mult">— FROM THE LOW</span>`,
       ].join("");
       btn.addEventListener("click", () => {
@@ -149,75 +148,6 @@
     return host;
   };
 
-  /** Spark = climb from the ATL bar forward (not a random range window). */
-  L.sparkValuesForCard = function sparkValuesForCard(payload) {
-    const days = payload?.days;
-    if (!L.isDenseDays(days) || typeof L.findBottomIndex !== "function") return [];
-    const start = L.findBottomIndex(days);
-    if (!(start >= 0) || start >= days.length) return [];
-    const slice = days.slice(start);
-    const maxPts = 64;
-    const picks = [];
-    if (slice.length <= maxPts) {
-      for (const d of slice) {
-        const c = Number(d.c);
-        if (c > 0) picks.push(c);
-      }
-    } else {
-      for (let k = 0; k < maxPts; k++) {
-        const idx = Math.round((k / (maxPts - 1)) * (slice.length - 1));
-        const c = Number(slice[idx]?.c);
-        if (c > 0) picks.push(c);
-      }
-    }
-    if (picks.length < 2) return [];
-    const bottom = L.bottomFact?.(days)?.price;
-    if (Number.isFinite(bottom) && bottom > 0) picks[0] = bottom;
-    return picks;
-  };
-
-  L.paintMarketSpark = function paintMarketSpark(svg, values, gradId) {
-    if (!svg) return;
-    if (!values || values.length < 2) {
-      svg.innerHTML = "";
-      svg.classList.add("is-empty");
-      return;
-    }
-    const w = 160;
-    const h = 44;
-    let min = Infinity;
-    let max = -Infinity;
-    for (const v of values) {
-      if (v < min) min = v;
-      if (v > max) max = v;
-    }
-    // Anchor the floor on the ATL so the climb reads from the bottom.
-    min = Math.min(min, values[0]);
-    const span = max - min || 1;
-    const pad = 3;
-    const coords = values.map((v, i) => {
-      const x = (i / (values.length - 1)) * w;
-      const y = pad + (h - pad * 2) * (1 - (v - min) / span);
-      return [x, y];
-    });
-    const line = coords.map(([x, y]) => `${x.toFixed(1)},${y.toFixed(1)}`).join(" ");
-    const last = coords[coords.length - 1];
-    const area = `0,${h} ${line} ${last[0].toFixed(1)},${h}`;
-    const stroke = "#ff8fab";
-    const gid = gradId || "mks";
-    svg.setAttribute("viewBox", `0 0 ${w} ${h}`);
-    svg.innerHTML = [
-      `<defs><linearGradient id="${gid}" x1="0" y1="0" x2="0" y2="1">`,
-      `<stop offset="0%" stop-color="${stroke}" stop-opacity="0.45"/>`,
-      `<stop offset="100%" stop-color="${stroke}" stop-opacity="0"/>`,
-      `</linearGradient></defs>`,
-      `<polygon fill="url(#${gid})" points="${area}"></polygon>`,
-      `<polyline fill="none" stroke="${stroke}" stroke-width="2.25" stroke-linecap="round" stroke-linejoin="round" points="${line}"></polyline>`,
-      `<circle cx="${last[0].toFixed(1)}" cy="${last[1].toFixed(1)}" r="2.6" fill="${stroke}"></circle>`,
-    ].join("");
-    svg.classList.remove("is-empty");
-  };
-
   L.paintMarketCard = function paintMarketCard(assetKey) {
     const host = L.ensureMarketsGrid();
     if (!host) return;
@@ -229,7 +159,6 @@
     const priceEl = card.querySelector('[data-role="price"]');
     const chgEl = card.querySelector('[data-role="chg"]');
     const multEl = card.querySelector('[data-role="mult"]');
-    const sparkEl = card.querySelector('[data-role="spark"]');
 
     const price = payload?.quote?.priceUsd;
     let bottom = payload?.bottom;
@@ -253,7 +182,6 @@
         ? `${L.fmtMult(multiple)} FROM THE LOW`
         : "— FROM THE LOW";
     }
-    L.paintMarketSpark(sparkEl, L.sparkValuesForCard(payload), `mks-${assetKey}`);
     card.classList.toggle("is-ready", Number.isFinite(price) && price > 0);
   };
 

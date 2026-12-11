@@ -234,16 +234,6 @@
   letter-spacing: -0.03em;
   word-break: break-all;
 }
-.market-card-spark {
-  display: block;
-  width: 100%;
-  height: 44px;
-  margin-top: 4px;
-  overflow: visible;
-}
-.market-card-spark.is-empty {
-  opacity: 0;
-}
 .market-card-mult {
   display: inline-flex;
   align-self: flex-start;
