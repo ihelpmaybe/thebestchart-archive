@@ -195,6 +195,8 @@
   height: 44px;
   object-fit: contain;
   flex: none;
+  border-radius: 50%;
+  background: #000;
   filter: drop-shadow(0 6px 12px rgba(50, 0, 13, 0.35));
 }
 .market-card-logo--empty {
